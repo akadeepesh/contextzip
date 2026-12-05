@@ -36,6 +36,10 @@ cz apply                # write the AI's reply back into your project
 ```
 
 <p align="center">
+  <img src="https://raw.githubusercontent.com/akadeepesh/contextzip/main/assets/contextzip-demo.gif" width="100%" alt="Terminal demo: cz packs 10 files of a Vite and FastAPI app and leaves out 2,411 (node_modules, .git, .env). After the AI replies, cz apply writes 3 files and merges backend/main.py with the user's own edit.">
+</p>
+
+<p align="center">
   Nothing to install? <a href="https://www.contextzipcli.com">Drop a folder on contextzipcli.com</a>. It's packed in your browser and never uploaded.<br>
   <a href="https://youtu.be/9FnYfyB3qd8">▶ Watch the whole loop in 72 seconds</a>
 </p>
@@ -520,5 +524,5 @@ If contextzip saves you time, a ⭐ helps other people find it.
 [MIT](https://github.com/akadeepesh/contextzip/blob/main/LICENSE) © Deepesh
 
 <p align="center"><sub>
-  Built by <a href="https://akadeepesh.com?ref=github">Deepesh Kumar</a>
+  Built by <a href="https://akadeepesh.com?ref=github">Deepesh Kumar</a>. I build automation tools like this for teams: <a href="https://akadeepesh.com?ref=github">get in touch</a>.
 </sub></p>

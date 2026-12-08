@@ -38,4 +38,6 @@ desktop.ini
 .contextzip/
 exports/
 
-promo-video/
+# Personal, never pushed (roadmap, video, launch notes)
+_private/
+.launchkit/

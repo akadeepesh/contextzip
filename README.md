@@ -18,8 +18,8 @@ Another writes the AI's reply into your project, without losing your own edits.
 [![License: MIT](https://img.shields.io/badge/license-MIT-3fb950.svg)](https://github.com/akadeepesh/contextzip/blob/main/LICENSE)
 [![akadeepesh/contextzip MCP server](https://glama.ai/mcp/servers/akadeepesh/contextzip/badges/score.svg)](https://glama.ai/mcp/servers/akadeepesh/contextzip)
 
-**[Try it in your browser](https://www.contextzipcli.com)** &nbsp;·&nbsp;
-[Docs](https://www.contextzipcli.com/docs/getting-started) &nbsp;·&nbsp;
+**[Try it in your browser](https://www.contextzipcli.com/?utm_source=github)** &nbsp;·&nbsp;
+[Docs](https://www.contextzipcli.com/docs/getting-started?utm_source=github) &nbsp;·&nbsp;
 [CLI reference](https://github.com/akadeepesh/contextzip/blob/main/CLI.md) &nbsp;·&nbsp;
 [Changelog](https://github.com/akadeepesh/contextzip/blob/main/CHANGELOG.md)
 
@@ -40,7 +40,7 @@ cz apply                # write the AI's reply back into your project
 </p>
 
 <p align="center">
-  Nothing to install? <a href="https://www.contextzipcli.com">Drop a folder on contextzipcli.com</a>. It's packed in your browser and never uploaded.<br>
+  Nothing to install? <a href="https://www.contextzipcli.com/?utm_source=github">Drop a folder on contextzipcli.com</a>. It's packed in your browser and never uploaded.<br>
   <a href="https://youtu.be/9FnYfyB3qd8">▶ Watch the whole loop in 72 seconds</a>
 </p>
 
@@ -110,7 +110,7 @@ pipx run contextzip
 - **Direct download:** grab an archive from the [latest release](https://github.com/akadeepesh/contextzip/releases/latest), unpack it, and put the `contextzip` folder on your PATH. Builds exist for Windows x64, macOS (Apple Silicon and Intel) and Linux x64/arm64 (glibc 2.35 or newer).
 - **VS Code:** install [contextzip from the Marketplace](https://marketplace.visualstudio.com/items?itemName=contextzip.contextzip), or run `code --install-extension contextzip.contextzip`. It bundles the CLI.
 - **AI agents:** `pip install "contextzip[mcp]"` and register `contextzip mcp` as an MCP server (Python 3.10+).
-- **No install:** [contextzipcli.com](https://www.contextzipcli.com).
+- **No install:** [contextzipcli.com](https://www.contextzipcli.com/?utm_source=github).
 
 </details>
 
@@ -244,13 +244,13 @@ contextzip recognises a stack from marker files (`package.json`, `pyproject.toml
 | **Haskell, OCaml, R, Julia, Lua, Perl** | | `dist-newstyle/`, `_build/`, `renv/library/`, `Manifest.toml` |
 | **Other** | Terraform, Foundry, Hardhat, Godot, Unreal Engine, Hugo | `*.tfvars`, `.terraform.lock.hcl`, `out/`, `artifacts/`, `.godot/`, `Intermediate/` |
 
-`cz stacks` lists all 62, and `cz stacks laravel` shows everything one leaves out. Missing yours? [Request it](https://www.contextzipcli.com/request-language), or [add it](https://github.com/akadeepesh/contextzip/blob/main/CONTRIBUTING.md#adding-a-new-language-or-framework): one table entry and one test case.
+`cz stacks` lists all 62, and `cz stacks laravel` shows everything one leaves out. Missing yours? [Request it](https://www.contextzipcli.com/request-language?utm_source=github), or [add it](https://github.com/akadeepesh/contextzip/blob/main/CONTRIBUTING.md#adding-a-new-language-or-framework): one table entry and one test case.
 
 ## More ways to use it
 
 ### In your browser
 
-[contextzipcli.com](https://www.contextzipcli.com) runs the same code as the CLI, in the page.
+[contextzipcli.com](https://www.contextzipcli.com/?utm_source=github) runs the same code as the CLI, in the page.
 
 - **Drop a folder** and it's packaged locally. Your files never leave your machine.
 - **Paste a repo link** to package a public repository. Shortcut: put `contextzipcli.com/` in front of a repo URL, as in `contextzipcli.com/github.com/user/repo`.
@@ -384,7 +384,7 @@ contextzip runs your command and watches its output. When a stack trace appears 
 
 </details>
 
-Every command supports `-h`. For every flag of every subcommand, see **[CLI.md](https://github.com/akadeepesh/contextzip/blob/main/CLI.md)** or the [online reference](https://www.contextzipcli.com/docs/cli).
+Every command supports `-h`. For every flag of every subcommand, see **[CLI.md](https://github.com/akadeepesh/contextzip/blob/main/CLI.md)** or the [online reference](https://www.contextzipcli.com/docs/cli?utm_source=github).
 
 ## Configuration
 
@@ -414,7 +414,7 @@ Both config files are optional. Per-project settings live in `.contextzip/config
 }
 ```
 
-`.contextzip/` is git-ignored by default. To share these settings with your team, commit the file explicitly: `git add -f .contextzip/config.json`. Your Gemini API key and personal defaults live outside the project (`~/.config/contextzip/` or `%APPDATA%\contextzip\`), so they're never committed. The full guide is at [contextzipcli.com/docs/configuration](https://www.contextzipcli.com/docs/configuration).
+`.contextzip/` is git-ignored by default. To share these settings with your team, commit the file explicitly: `git add -f .contextzip/config.json`. Your Gemini API key and personal defaults live outside the project (`~/.config/contextzip/` or `%APPDATA%\contextzip\`), so they're never committed. The full guide is at [contextzipcli.com/docs/configuration](https://www.contextzipcli.com/docs/configuration?utm_source=github).
 
 ### Which rule wins
 
@@ -483,7 +483,7 @@ repo = fetch_remote("github.com/pallets/click")               # a repository, wi
 pkg = create_zip(get_files(repo.project_dir), output=repo.zip_path)
 ```
 
-All exceptions inherit from `ContextzipError`. Full signatures are in the [API reference](https://www.contextzipcli.com/docs/cli#python-api).
+All exceptions inherit from `ContextzipError`. Full signatures are in the [API reference](https://www.contextzipcli.com/docs/cli?utm_source=github#python-api).
 
 ## Privacy & security
 
@@ -507,7 +507,7 @@ If the clipboard can't be used, contextzip opens the output folder with the ZIP 
 
 ## Contributing
 
-Contributions are welcome, especially **new languages and frameworks**: one entry in `contextzip/stacks.py`, a `PATTERNS` list and one test case. [CONTRIBUTING.md](https://github.com/akadeepesh/contextzip/blob/main/CONTRIBUTING.md) walks through it. Not up for writing code? [Request a feature](https://www.contextzipcli.com/request-feature) or [request your language](https://www.contextzipcli.com/request-language); both become GitHub issues ranked by 👍.
+Contributions are welcome, especially **new languages and frameworks**: one entry in `contextzip/stacks.py`, a `PATTERNS` list and one test case. [CONTRIBUTING.md](https://github.com/akadeepesh/contextzip/blob/main/CONTRIBUTING.md) walks through it. Not up for writing code? [Request a feature](https://www.contextzipcli.com/request-feature?utm_source=github) or [request your language](https://www.contextzipcli.com/request-language?utm_source=github); both become GitHub issues ranked by 👍.
 
 ```bash
 git clone https://github.com/akadeepesh/contextzip

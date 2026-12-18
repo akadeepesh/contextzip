@@ -40,9 +40,9 @@ dependencies = [
 mcp = ["mcp>=2.3,<3; python_version >= '3.10'"]
 
 [project.urls]
-Homepage = "https://www.contextzipcli.com"
+Homepage = "https://www.contextzipcli.com/?utm_source=pypi"
 Author = "https://akadeepesh.com"
-Documentation = "https://www.contextzipcli.com/getting-started"
+Documentation = "https://www.contextzipcli.com/docs/getting-started?utm_source=pypi"
 Repository = "https://github.com/akadeepesh/contextzip"
 Issues = "https://github.com/akadeepesh/contextzip/issues"
 

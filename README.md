@@ -23,6 +23,8 @@ Another writes the AI's reply into your project, without losing your own edits.
 [CLI reference](https://github.com/akadeepesh/contextzip/blob/main/CLI.md) &nbsp;·&nbsp;
 [Changelog](https://github.com/akadeepesh/contextzip/blob/main/CHANGELOG.md)
 
+🌐 **English** · [简体中文](https://github.com/akadeepesh/contextzip/blob/main/docs/i18n/README.zh-CN.md) · [日本語](https://github.com/akadeepesh/contextzip/blob/main/docs/i18n/README.ja.md) · [한국어](https://github.com/akadeepesh/contextzip/blob/main/docs/i18n/README.ko.md) · [Español](https://github.com/akadeepesh/contextzip/blob/main/docs/i18n/README.es.md) · [Português](https://github.com/akadeepesh/contextzip/blob/main/docs/i18n/README.pt-BR.md) · [Русский](https://github.com/akadeepesh/contextzip/blob/main/docs/i18n/README.ru.md)
+
 </div>
 
 <p align="center">

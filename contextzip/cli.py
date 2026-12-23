@@ -2772,6 +2772,14 @@ def _put_ai(prompt: str, selection, project_dir: Path) -> None:
     jsonout.put("ai", data)
 
 
+def _keep_only(resolved, paths: list[Path]) -> None:
+    """Narrow *resolved* to the picked files, so warnings are only about what goes in the ZIP."""
+    kept = set(paths)
+    resolved.included = paths
+    resolved.large_files = [(p, size) for p, size in resolved.large_files if p in kept]
+    resolved.binary_files = [p for p in resolved.binary_files if p in kept]
+
+
 def _explain_empty_selection(selection, *, dry_run: bool) -> None:
     """Nothing was picked for the task. An error, except in a dry run, which only reports."""
     from contextzip.ai.selector import USED_GEMINI
@@ -3274,9 +3282,6 @@ def _package(
     if dry_run:
         if prompt:
             ok(scan_label, scan_detail)
-            print_file_warnings(
-                resolved, project_dir, large_file_warn_bytes=large_file_warn_bytes
-            )
             _enforce_ai_config(project_cfg.ai)
             selection = _cli_ai.run_ai_selection(
                 resolved=resolved,
@@ -3290,6 +3295,8 @@ def _package(
             _put_ai(prompt, selection, project_dir)
             if not selection.paths:
                 _explain_empty_selection(selection, dry_run=True)
+            _keep_only(resolved, selection.paths)
+            print_file_warnings(resolved, project_dir, large_file_warn_bytes=large_file_warn_bytes)
             info("Dry run — no ZIP created. Remove --dry-run to package these files.")
         elif use_fancy:
 
@@ -3362,7 +3369,7 @@ def _package(
             _explain_empty_selection(selection, dry_run=False)
             raise SystemExit(1)
 
-        resolved.included = selection.paths
+        _keep_only(resolved, selection.paths)
         token_report = _narrow_tokens(token_report, resolved, project_dir)
         jsonout.put("fit", jsonout.fit_data(token_report, fit_targets))
         if scan.budget is not None:

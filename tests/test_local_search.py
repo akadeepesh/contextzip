@@ -8,6 +8,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -76,10 +77,29 @@ class RankTests(unittest.TestCase):
         self.assertEqual(pick("login broken", files)[0], "src/zz.py")
         self.assertEqual(pick("login tests are flaky", files)[0], "tests/test_a.py")
 
+    def test_old_migrations_rank_lower_unless_asked_for(self):
+        files = {"db/20240101_reply.rb": "reply email", "app/reply.rb": "reply email " + "x " * 50}
+        self.assertEqual(pick("reply email", files)[0], "app/reply.rb")
+        self.assertEqual(pick("reply email migration", files)[0], "db/20240101_reply.rb")
+
     def test_a_file_the_task_names_comes_first(self):
         files = {"src/session.py": "login redirect " * 5, "src/routes.py": "x = 1"}
         self.assertEqual(pick("login redirect in routes.py", files)[0], "src/routes.py")
         self.assertEqual(pick(r"login redirect in src\routes.py", files)[0], "src/routes.py")
+
+    def test_how_a_task_can_name_a_file(self):
+        paths = ["src/routes.py", ".env", "app/[id]/(main)/page.tsx", *(f"{d}/index.ts" for d in "abcd")]
+        for task in ("fix `routes.py`.", "(see ./src/routes.py)", r"SRC\Routes.py is slow", '"routes.py", please'):
+            with self.subTest(task=task):
+                self.assertEqual(local._mentioned(task, paths), ["src/routes.py"])
+        self.assertEqual(local._mentioned("document .env", paths), [".env"])
+        self.assertEqual(local._mentioned("app/[id]/(main)/page.tsx breaks", paths), ["app/[id]/(main)/page.tsx"])
+        self.assertEqual(local._mentioned("index.ts is slow, e.g. v1.2 ...", paths), [])  # four files share that name
+
+    def test_a_very_long_word_is_not_slow(self):
+        started = time.perf_counter()
+        pick("l" * 200_000 + " login", {"a.py": "login"})
+        self.assertLess(time.perf_counter() - started, 2)
 
     def test_defining_a_word_beats_using_it(self):
         files = {"a.py": "x = login()\n", "b.py": "def login():\n"}
@@ -243,6 +263,16 @@ class PromptTests(TempProject):
     def test_max_files(self):
         self.config(max_files=1)
         self.assertEqual(self.run_json("--dry-run")["ai"]["selected"], ["app/session.py"])
+
+    def test_warnings_are_about_the_picked_files_only(self):
+        self.write("app/huge.csv", "a,b\n" * 400_000)
+        self.write("app/logo.bin", b"\0\1")
+        self.write("app/login_data.csv", "login redirect\n" * 100_000)
+        for args in ((), ("--dry-run",)):
+            data = self.run_json(*args)
+            self.assertIn("app/login_data.csv", data["ai"]["selected"])
+            self.assertEqual(len([w for w in data["warnings"] if "1 large file" in w]), 1, data["warnings"])
+            self.assertFalse([w for w in data["warnings"] if "binary" in w])
 
     def test_disabled(self):
         self.config(enabled=False)

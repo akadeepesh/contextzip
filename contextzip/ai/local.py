@@ -9,7 +9,8 @@ Files are ranked with BM25, the scoring behind most text search engines:
   - Rare words count more than common ones, and a match in a short file more
     than the same match in a long one.
   - A word in a file's name or folders is a bonus on top.
-  - Tests, docs and data files rank lower, unless the task is about them.
+  - Tests, docs, data files and old database migrations rank lower, unless
+    the task is about them.
   - A file the task names ("fix cli.py") comes first.
 
 It matches words, not meaning: "sign in" won't find a file that only says
@@ -50,7 +51,7 @@ class Weights:
     definition: float = 1.0
     """Bonus for a word in the name of something the file defines."""
     side: float = 0.5
-    """Tests, docs and data files count this much."""
+    """Tests, docs, data files and migrations count this much."""
 
 
 WEIGHTS = Weights()
@@ -78,13 +79,15 @@ _ASCII = re.compile(r"[A-Za-z]+|[^A-Za-z]+")
 _PART = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
 # Chinese, Japanese and Korean write words without spaces between them.
 _CJK = re.compile("[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]+")
-_MENTION = re.compile(r"[\w./\\@()\[\]-]*\w\.\w+")
+_MENTION = re.compile(r"\.\w")
 
 _TEST_DIRS = frozenset(
     "test tests __tests__ spec specs testdata testing fixtures e2e cypress mocks __mocks__ __snapshots__ snapshots".split()
 )
 _DOC_DIRS = frozenset("doc docs documentation example examples sample samples benchmark benchmarks bench".split())
 _TEST_NAME = re.compile(r"^(test_.*|conftest|.*_test|.*_spec|.*\.(test|spec|cy|test-d|bench|stories)|.*[a-z](Test|Tests|Spec))$")
+# 0001_initial.py, 20240131093000_add_email.rb: a record of old changes.
+_MIGRATION_NAME = re.compile(r"^\d{3,}[_-]")
 _DOC_SUFFIXES = frozenset(".md .mdx .rst .txt .adoc".split())
 _DATA_SUFFIXES = frozenset(
     ".json .jsonc .json5 .lock .csv .tsv .xml .yml .yaml .toml .ini .cfg .conf .properties .svg .po .pot .snap .map .sum .ipynb".split()
@@ -93,6 +96,7 @@ _DATA_SUFFIXES = frozenset(
 _ABOUT = {
     "test": frozenset("test tests testing spec specs coverage fixture fixtures mock mocks snapshot snapshots".split()),
     "doc": frozenset("doc docs documentation readme changelog guide tutorial example examples".split()),
+    "migration": frozenset("migration migrations migrate schema".split()),
     "data": frozenset(
         "config configuration settings json yaml yml toml xml csv workflow workflows ci dependency dependencies "
         "translation translations locale locales".split()
@@ -241,7 +245,7 @@ def scan(path: str, data: bytes, terms: list[Term]) -> Doc:
 
 
 def _kind(path: str) -> str | None:
-    """ "test", "doc" or "data" for a file that usually only supports the code, else None."""
+    """ "test", "doc", "data" or "migration" for a file that usually only supports the code, else None."""
     folders, _, name = path.rpartition("/")
     parts = {p.lower() for p in folders.split("/")}
     base, suffix = os.path.splitext(name)
@@ -252,15 +256,25 @@ def _kind(path: str) -> str | None:
         return "doc"
     if suffix in _DATA_SUFFIXES:
         return "data"
+    if _MIGRATION_NAME.match(name):
+        return "migration"
     return None
 
 
 def _mentioned(prompt: str, paths: list[str]) -> list[str]:
     """Files the task names, like "cli.py" or "src/auth.ts". A name many files share doesn't count."""
-    names = {m.replace("\\", "/").lower().lstrip("./(") for m in _MENTION.findall(prompt)}
+    names = set()
+    for word in prompt.split():
+        if len(word) > 300 or not _MENTION.search(word):
+            continue
+        # "(see `src/cli.py`)." names src/cli.py; "app/(main)/page.tsx" keeps its parentheses.
+        for extra in ("", "()[]"):
+            name = word.lstrip("`'\"<" + extra).rstrip("`'\">,.:;!?" + extra).replace("\\", "/").lower()
+            names.add(name[2:] if name.startswith("./") else name)
+    names.discard("")
     if not names:
         return []
-    found = []
+    found: list[str] = []
     for name in sorted(names):
         hits = [p for p in paths if p.lower() == name or p.lower().endswith("/" + name)]
         if len(hits) <= 3:

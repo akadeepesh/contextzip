@@ -242,14 +242,14 @@ class ConvertedErrorTests(TempProject):
         self.assertIn("✗ Failed to create ZIP.", result.stdout)
         self.assertIn("disk full", result.stdout)
 
-    def test_gemini_key_under_json(self):
+    def test_prompt_that_matches_nothing(self):
         self.write("a.py", "print(1)\n")
         with mock.patch.object(cli, "get_api_key", return_value=None), mock.patch.object(cli, "diagnose_api_key", return_value=None):
-            result = self.invoke("-p", "fix it", "--no-clipboard", "--json")
+            result = self.invoke("-p", "repaint the garage", "--no-clipboard", "--json")
         self.assertEqual(result.exit_code, 1)
         data = json.loads(result.stdout)
-        self.assertEqual(data["error"], "No Gemini API key set.")
-        self.assertIn("Try: contextzip config --reset-key", data["log"][-1]["detail"])
+        self.assertEqual(data["error"], "No files match that task.")
+        self.assertIn("without --prompt", data["log"][-1]["text"])
 
 
 class UnexpectedErrorTests(TempProject):

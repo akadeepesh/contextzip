@@ -76,7 +76,8 @@ def package_project(
     include: only these files or folders (relative to path); naming an excluded file such as .env brings it back, redacted.
     exclude: extra gitignore-style patterns to leave out.
     git_changes: only files git reports as staged, modified or untracked.
-    task: describe a task to let Gemini pick only the relevant files (needs GEMINI_API_KEY).
+    task: describe a task to package only the files relevant to it, found by searching the project on this machine
+    (no key needed; Gemini picks from paths and sizes instead if a key is set up). Words the code uses work best.
     dry_run: report what would be included without writing the ZIP.
     copy_to_clipboard: also put the ZIP on the clipboard as a file.
     max_tokens: a token budget; over it no ZIP is written and the result says where the tokens are.

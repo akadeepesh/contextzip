@@ -1,23 +1,36 @@
 """
-ai/selector.py — Orchestrates AI-powered file selection for --prompt mode.
+ai/selector.py — Picks the files for --prompt.
 
-Responsibilities:
-  1. Build a lean project map from the already-filtered file list
-  2. Call the Gemini client (with heuristic fallback on rate limit)
-  3. Return the selected subset as Path objects ready for packaging
-  4. Generate the prompt.txt content to include in the ZIP
+  1. Lists the files the exclusion rules let through
+  2. Asks Gemini if it's given a key, and otherwise searches the files on
+     this machine (see local.py). A rate-limited Gemini falls back to that.
+  3. Returns the picked files, and the prompt.txt that goes into the ZIP
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from contextzip.ai.gemini import GeminiRateLimitError, select_files
 from contextzip.filters import ResolveResult
 
-# Sentinels — tell the CLI which selection path was taken
+# What picked the files
 USED_GEMINI = "gemini"
-USED_HEURISTIC = "heuristic"
+USED_LOCAL = "local"
+
+
+@dataclass
+class Selection:
+    paths: list[Path]
+    """Absolute paths, best first."""
+    prompt_txt: str
+    """Ready to write as prompt.txt in the ZIP."""
+    method: str
+    """USED_GEMINI or USED_LOCAL."""
+    reasons: dict[Path, tuple[str, ...]] = field(default_factory=dict)
+    """Local search only: the task's words found in each file or its path."""
+    rate_limited: bool = False
+    """True if Gemini was asked first and refused with HTTP 429."""
 
 
 # ---------------------------------------------------------------------------
@@ -31,71 +44,62 @@ def ai_select(
     project_dir: Path,
     prompt: str,
     ecosystem: str,
-    api_key: str,
+    api_key: str | None,
     max_files: int | None = None,
     prompt_template: str = "",
-) -> tuple[list[Path], str, str]:
+) -> Selection:
     """
-    Select the minimum relevant files for *prompt* from *resolved.included*.
+    Pick the files in *resolved.included* that *prompt* needs.
 
-    *max_files* caps how many files either backend may return — typically a
-    project's `ai.max_files` preference (.contextzip/config.json). None
-    falls back to each backend's own built-in default cap.
+    With *api_key*, Gemini picks from their paths and sizes. Without one,
+    their contents are searched on this machine and nothing is sent.
+
+    *max_files* caps how many files are picked, typically a project's
+    `ai.max_files` preference (.contextzip/config.json). None means each
+    method's own default.
 
     *prompt_template*, if non-empty, is a project's `ai.prompt_template`
-    preference — house conventions prepended to the generated prompt.txt
-    ahead of the task description.
+    preference: house conventions put at the top of prompt.txt.
 
-    Returns
-    -------
-    (selected_paths, prompt_txt, method)
-        selected_paths : list[Path] of absolute paths chosen
-        prompt_txt     : string content ready to write as prompt.txt in the ZIP
-        method         : USED_GEMINI or USED_HEURISTIC
+    Raises GeminiError when Gemini fails for any reason but its rate limit.
     """
-    from contextzip.ai import heuristic as _heuristic
+    file_tree = _build_file_tree(resolved, project_dir)
+    rel_to_abs = _by_relative_path(resolved.included, project_dir)
+    selected_rel: list[str] = []
+    reasons: dict[Path, tuple[str, ...]] = {}
+    method = USED_LOCAL
+    rate_limited = False
 
-    file_tree = _build_file_tree(resolved.included, project_dir)
-    method = USED_GEMINI
+    if api_key:
+        # Imported here: it loads httpx, which a local search never needs.
+        from contextzip.ai import gemini
 
-    try:
-        selected_rel = select_files(
-            api_key=api_key,
-            prompt=prompt,
-            file_tree=file_tree,
-            ecosystem=ecosystem,
-            max_files=max_files,
-        )
-    except GeminiRateLimitError:
-        # Confirmed HTTP 429 only — fall back to keyword heuristic
-        selected_rel = _heuristic.select_files(
-            prompt=prompt,
-            file_tree=file_tree,
-            max_files=max_files,
-        )
-        method = USED_HEURISTIC
-    # All other GeminiErrors (bad key, network, unexpected status) propagate
-    # up to _run_ai_selection in cli.py which displays the error and exits.
+        try:
+            selected_rel = gemini.select_files(
+                api_key=api_key,
+                prompt=prompt,
+                file_tree=file_tree,
+                ecosystem=ecosystem,
+                max_files=max_files,
+            )
+            method = USED_GEMINI
+        except gemini.GeminiRateLimitError:
+            rate_limited = True
+        # Every other GeminiError (bad key, network, ...) is the caller's to show.
 
-    # Map relative path strings back to absolute Path objects
-    rel_to_abs: dict[str, Path] = {
-        p.relative_to(project_dir).as_posix(): p for p in resolved.included
-    }
-    selected_paths = [rel_to_abs[rel] for rel in selected_rel if rel in rel_to_abs]
+    if method == USED_LOCAL:
+        from contextzip.ai import local
 
-    prompt_txt = _build_prompt_txt(
-        prompt, selected_rel, ecosystem, method, prompt_template=prompt_template
-    )
+        matches = local.search(prompt=prompt, project_dir=project_dir, file_tree=file_tree, max_files=max_files)
+        selected_rel = [m.path for m in matches]
+        reasons = {rel_to_abs[m.path]: m.words for m in matches}
 
-    return selected_paths, prompt_txt, method
-
-
-def build_prompt_only_txt(
-    prompt: str, ecosystem: str, prompt_template: str = ""
-) -> str:
-    """Build a minimal prompt.txt when no AI selection was performed."""
-    return _build_prompt_txt(
-        prompt, [], ecosystem, USED_GEMINI, prompt_template=prompt_template
+    return Selection(
+        paths=[rel_to_abs[rel] for rel in selected_rel if rel in rel_to_abs],
+        prompt_txt=_build_prompt_txt(prompt, selected_rel, ecosystem, method, prompt_template=prompt_template),
+        method=method,
+        reasons=reasons,
+        rate_limited=rate_limited,
     )
 
 
@@ -104,30 +108,33 @@ def build_prompt_only_txt(
 # ---------------------------------------------------------------------------
 
 
-def _build_file_tree(
-    included: list[Path],
-    project_dir: Path,
-) -> list[tuple[str, int]]:
-    """
-    Convert the included file list into (relative_posix_path, size_bytes) tuples.
-
-    Binary files and files that can't be stat'd are silently skipped —
-    the model can't reason about them anyway.
-    """
-    tree: list[tuple[str, int]] = []
-
-    for abs_path in included:
+def _by_relative_path(included: list[Path], project_dir: Path) -> dict[str, Path]:
+    out: dict[str, Path] = {}
+    for path in included:
         try:
-            rel = abs_path.relative_to(project_dir).as_posix()
-            size = abs_path.stat().st_size
-        except (ValueError, OSError):
-            continue
+            out[path.relative_to(project_dir).as_posix()] = path
+        except ValueError:
+            continue  # a link to a file outside the project
+    return out
 
-        if _is_binary(abs_path):
-            continue
 
+def _build_file_tree(resolved: ResolveResult, project_dir: Path) -> list[tuple[str, int]]:
+    """
+    The candidates as (relative_posix_path, size_bytes) tuples. Binary files
+    and files that have vanished are left out: neither method can use them.
+    """
+    binary = set(resolved.binary_files)
+    tree: list[tuple[str, int]] = []
+    for rel, path in _by_relative_path(resolved.included, project_dir).items():
+        if path in binary:
+            continue
+        size = resolved.sizes.get(path)
+        if size is None:
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue
         tree.append((rel, size))
-
     return tree
 
 
@@ -146,11 +153,7 @@ def _build_prompt_txt(
     framework, and exactly which files were selected and why.
     """
 
-    selector_label = (
-        "contextzip AI (Gemini)"
-        if method == USED_GEMINI
-        else "contextzip (keyword heuristic — Gemini was rate limited)"
-    )
+    selector_label = "contextzip AI (Gemini)" if method == USED_GEMINI else "contextzip (a search of the project for the task's words)"
 
     lines: list[str] = []
 
@@ -177,11 +180,3 @@ def _build_prompt_txt(
 
     return "\n".join(lines) + "\n"
 
-
-def _is_binary(path: Path, peek: int = 512) -> bool:
-    """Return True if the file appears to be binary (null bytes in first peek bytes)."""
-    try:
-        with path.open("rb") as fh:
-            return b"\x00" in fh.read(peek)
-    except OSError:
-        return False

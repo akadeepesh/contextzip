@@ -206,7 +206,7 @@ def check_gemini_key() -> Check:
     if get_api_key():
         source = "GEMINI_API_KEY" if os.environ.get("GEMINI_API_KEY", "").strip() else "saved in your contextzip config"
         return Check("Gemini key", True, f"set ({source})")
-    return Check("Gemini key", True, "not set; only needed for --prompt")
+    return Check("Gemini key", True, "not set; optional, --prompt works without one")
 
 
 def check_terminal() -> Check:

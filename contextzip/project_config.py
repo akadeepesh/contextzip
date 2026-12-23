@@ -22,7 +22,7 @@ Currently supports:
       "always_exclude": ["*.snap"],
       "ai": {
         "enabled": true,
-        "provider": "gemini",
+        "provider": "gemini" | "local",
         "max_files": 10,
         "prompt_template": "We use pytest, not unittest."
       },
@@ -75,9 +75,11 @@ built-in default for the newer preference fields.
       Persistent AI-selection preferences.
         enabled          — if false, --prompt is refused with a clear
                             message instead of silently ignored.
-        provider         — reserved for future providers; only "gemini"
-                            is currently supported.
-        max_files        — caps how many files the AI selector may return.
+        provider         — what picks the files for --prompt. "gemini"
+                            (the default): Gemini if a key is set up,
+                            otherwise a search on this machine. "local":
+                            always the search, nothing is ever sent.
+        max_files        — caps how many files may be picked.
         prompt_template  — prepended to every generated prompt.txt, ahead
                             of the task description — house conventions
                             the AI tool receiving the zip should always
@@ -185,7 +187,7 @@ _PROJECT_CONFIG_FILENAME = "config.json"
 _PROJECT_CONFIG_DIRNAME = ".contextzip"
 _LEGACY_PROJECT_CONFIG_FILENAME = ".contextzip.json"
 
-_VALID_AI_PROVIDERS = frozenset({"gemini"})
+_VALID_AI_PROVIDERS = frozenset({"gemini", "local"})
 _DEFAULT_AI_PROVIDER = "gemini"
 _DEFAULT_AI_MAX_FILES = 10
 _DEFAULT_PROMPT_TEMPLATE = ""

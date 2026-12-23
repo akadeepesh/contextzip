@@ -157,9 +157,9 @@ def _modifier_options(f):
             default=None,
             metavar="TEXT",
             help=(
-                "Describe your task in natural language. contextzip uses Gemini AI "
-                "to select only the files relevant to that task. "
-                "Requires a free Gemini API key (you will be guided on first use)."
+                "Describe your task in plain language. contextzip searches your files on "
+                "this machine and packages only the ones relevant to it. If you've set up "
+                "a Gemini API key, Gemini picks them from their paths and sizes instead."
             ),
         ),
         click.option(
@@ -556,7 +556,7 @@ def _render_main_help(ctx: click.Context, group: click.Group, *, styled: bool, w
 _OPTION_SUMMARY = {
     "include": "Only these paths (or: include PATH…)",
     "exclude": "Leave these out too, gitignore syntax (or: exclude PATTERN…)",
-    "prompt": "Let Gemini pick the files for this task",
+    "prompt": "Package only the files this task needs",
     "dry_run": "Show what would be packed, write nothing",
     "output": "Write the ZIP to FILE",
     "no_clipboard": "Don't put the ZIP on the clipboard",
@@ -1847,8 +1847,8 @@ def cmd_config(
         source = "environment variable" if from_env else str(config_path())
         ok("Gemini API key configured", f"{masked} · {source}")
     else:
-        warn("No Gemini API key configured")
-        info('Run contextzip --prompt "your task" to set one up.')
+        info("No Gemini API key. --prompt searches your files on this machine and doesn't need one.")
+        info("To let Gemini pick the files instead: contextzip config --reset-key")
 
     from contextzip.packager import _resolve_workspace_location
     from contextzip.project_config import (
@@ -2648,7 +2648,7 @@ def _enforce_ai_config(ai_cfg) -> None:
     if not is_known_ai_provider(ai_cfg.provider):
         err(f"Unsupported AI provider: {ai_cfg.provider}")
         info(
-            'Only "gemini" is currently supported — update ai.provider in .contextzip/config.json.'
+            'Set ai.provider in .contextzip/config.json to "gemini" (Gemini if you have a key, otherwise a local search) or "local".'
         )
         raise SystemExit(1)
 
@@ -2747,25 +2747,42 @@ def _fetch_remote(target: str, ref: str | None):
     return fetched
 
 
-def _gemini_key_or_exit() -> str:
-    """The Gemini key, set up interactively on first use — never prompting under --json."""
+def _gemini_key(ai_cfg) -> str | None:
+    """
+    The Gemini key --prompt should use, or None to search the files on this
+    machine. Never asks for one. "gemini" in the config means "Gemini if
+    there's a key": the config UI writes it on every save, so it doesn't
+    show that anyone chose Gemini.
+    """
+    if ai_cfg.provider == "local":
+        return None
     diagnosis = diagnose_api_key()
     if diagnosis:
         warn(diagnosis)
-    api_key = get_api_key()
-    if api_key:
-        return api_key
-    if jsonout.active() is not None:
-        fail(
-            "No Gemini API key set.",
-            why="Set GEMINI_API_KEY, or run contextzip --prompt once in a terminal to set one up.",
-            fix="contextzip config --reset-key",
-        )
-        raise SystemExit(1)
-    api_key = _onboard.onboard_api_key()
-    if not api_key:
-        raise SystemExit(0)
-    return api_key
+    return get_api_key()
+
+
+def _put_ai(prompt: str, selection, project_dir: Path) -> None:
+    def rel(path: Path) -> str:
+        return path.relative_to(project_dir).as_posix()
+
+    data = {"prompt": prompt, "selected": [rel(p) for p in selection.paths], "method": selection.method}
+    if selection.reasons:
+        data["matches"] = {rel(p): list(words) for p, words in selection.reasons.items()}
+    jsonout.put("ai", data)
+
+
+def _explain_empty_selection(selection, *, dry_run: bool) -> None:
+    """Nothing was picked for the task. An error, except in a dry run, which only reports."""
+    from contextzip.ai.selector import USED_GEMINI
+
+    say = warn if dry_run else err
+    if selection.method == USED_GEMINI:
+        say("AI selection returned no files.")
+        info("Try a more specific prompt, or run without --prompt to package the full project.")
+    else:
+        say("No files match that task.")
+        info("The search looks for the task's words in your files. Try words the code uses, or run without --prompt to package the full project.")
 
 
 def _count_tokens(resolved, project_dir: Path, *, create_cache: bool):
@@ -3261,15 +3278,19 @@ def _package(
                 resolved, project_dir, large_file_warn_bytes=large_file_warn_bytes
             )
             _enforce_ai_config(project_cfg.ai)
-            api_key = _gemini_key_or_exit()
-            _cli_ai.run_ai_selection_preview(
+            selection = _cli_ai.run_ai_selection(
                 resolved=resolved,
                 project_dir=project_dir,
                 prompt=prompt,
                 ecosystem=detection.display_name,
-                api_key=api_key,
+                api_key=_gemini_key(project_cfg.ai),
                 max_files=project_cfg.ai.max_files,
+                preview=True,
             )
+            _put_ai(prompt, selection, project_dir)
+            if not selection.paths:
+                _explain_empty_selection(selection, dry_run=True)
+            info("Dry run — no ZIP created. Remove --dry-run to package these files.")
         elif use_fancy:
 
             def dry_run_warnings() -> None:
@@ -3321,29 +3342,27 @@ def _package(
 
     # ── AI-powered file selection (--prompt mode) ────────────────────────────
     prompt_txt: str | None = None
+    selection = None
 
     if prompt:
         _enforce_ai_config(project_cfg.ai)
-        api_key = _gemini_key_or_exit()
-
-        selected_paths, prompt_txt = _cli_ai.run_ai_selection(
+        selection = _cli_ai.run_ai_selection(
             resolved=resolved,
             project_dir=project_dir,
             prompt=prompt,
             ecosystem=detection.display_name,
-            api_key=api_key,
+            api_key=_gemini_key(project_cfg.ai),
             max_files=project_cfg.ai.max_files,
             prompt_template=project_cfg.ai.prompt_template,
         )
 
-        if not selected_paths:
-            err("AI selection returned no files.")
-            info(
-                "Try a more specific prompt, or run without --prompt to package the full project."
-            )
+        prompt_txt = selection.prompt_txt
+        _put_ai(prompt, selection, project_dir)
+        if not selection.paths:
+            _explain_empty_selection(selection, dry_run=False)
             raise SystemExit(1)
 
-        resolved.included = selected_paths
+        resolved.included = selection.paths
         token_report = _narrow_tokens(token_report, resolved, project_dir)
         jsonout.put("fit", jsonout.fit_data(token_report, fit_targets))
         if scan.budget is not None:
@@ -3355,10 +3374,6 @@ def _package(
                 jsonout.put("fit", jsonout.fit_data(token_report, fit_targets))
             if over_budget:
                 _print_over_budget(token_report, scan.budget, dry_run=False, trim_failed=trim_failed)
-        jsonout.put(
-            "ai",
-            {"prompt": prompt, "selected": [p.relative_to(project_dir).as_posix() for p in selected_paths]},
-        )
 
     # ── Create ZIP ───────────────────────────────────────────────────────────
     if output:
@@ -3394,6 +3409,7 @@ def _package(
             name=summary_name,
             run_mode=run_mode,
             prompt=prompt,
+            selection=selection,
             trimmed=trimmed,
             verbose=verbose,
             no_clipboard=no_clipboard,
@@ -3424,6 +3440,7 @@ def _package(
         mode=run_mode,
         ai_prompt=prompt,
         ai_selected=resolved.included if prompt else None,
+        ai_selection=selection,
         large_file_warn_bytes=large_file_warn_bytes,
         redacted=result.redacted,
         skipped_in_zip=result.skipped_in_zip,
@@ -3455,6 +3472,7 @@ def _finish_fancy(
     name: str,
     run_mode: str,
     prompt: str | None,
+    selection,
     trimmed: list[tuple[str, int]],
     verbose: bool,
     no_clipboard: bool,
@@ -3474,6 +3492,7 @@ def _finish_fancy(
         mode=run_mode,
         ai_prompt=prompt,
         ai_selected=resolved.included if prompt else None,
+        ai_selection=selection,
         large_file_warn_bytes=large_file_warn_bytes,
         redacted=result.redacted,
         skipped_in_zip=result.skipped_in_zip,

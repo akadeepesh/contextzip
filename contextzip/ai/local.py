@@ -61,7 +61,7 @@ _MAX_COUNT = 200
 
 # English glue: never searched for.
 _GLUE = frozenset(
-    "i a an the to in on at of for and or but nor is it its be been do does did my me we our us you your he she they them "
+    "i a an the to in on at of for and or but nor is it its be been do does did my me we our us you your he she his her they them their "
     "this that these those there here with without from into onto are was were has have had not no when where which who "
     "what why how if as by so than then should can could will would shall may might must only also some any all every "
     "each both either don doesn didn isn aren wasn won cannot instead please just like via vs etc about after before "

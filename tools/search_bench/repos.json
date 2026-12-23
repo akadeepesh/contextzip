@@ -1,0 +1,20 @@
+{
+  "tune": [
+    {"repo": "pallets/flask", "lang": "Python", "sha": "49943b5a94413a530761350f04e896f76e8d620e", "depth": 1200},
+    {"repo": "akadeepesh/contextzip", "lang": "Python", "sha": "6777179022edf008ab8bb209247e5a5b1f50caf1", "depth": 1200},
+    {"repo": "miniflux/v2", "lang": "Go", "sha": "61f750bf457f20be6b70cf63183a68f6ebbf97b7", "depth": 500},
+    {"repo": "honojs/hono", "lang": "TypeScript", "sha": "602ee7762c7fe2e1152a64ab963fdd38f190c0a7", "depth": 500},
+    {"repo": "lobsters/lobsters", "lang": "Ruby", "sha": "496610abc3e4d82ee63c861e0a610bb5a74f2612", "depth": 500},
+    {"repo": "fastify/fastify", "lang": "JavaScript", "sha": "683453c4734ec0e15e11de66d1ce659a232a9776", "depth": 900}
+  ],
+  "report": [
+    {"repo": "django/django", "lang": "Python", "sha": "bb4be85f88aa6535bcebf2cf2f7ea5661d8b45b5", "depth": 500},
+    {"repo": "healthchecks/healthchecks", "lang": "Python", "sha": "54c16e9243a4e43a695ca24b1d547f266aa7fe17", "depth": 500},
+    {"repo": "umami-software/umami", "lang": "TypeScript", "sha": "71b7be542490e6b7b342e4cf6873af592fbc1833", "depth": 500},
+    {"repo": "BurntSushi/ripgrep", "lang": "Rust", "sha": "496a9db8afade4e21334133af92fabff15f7cf4e", "depth": 700},
+    {"repo": "google/gson", "lang": "Java", "sha": "e44a74aa314719656369f5f6773fe0d358f8a8cd", "depth": 700},
+    {"repo": "caddyserver/caddy", "lang": "Go", "sha": "5e8b49ad6fd12e6509f48b92b66b8c1416917f09", "depth": 500},
+    {"repo": "laravel/framework", "lang": "PHP", "sha": "140cabc12ca4dacf61c87e63390694dafa89ff8f", "depth": 500},
+    {"repo": "jekyll/jekyll", "lang": "Ruby", "sha": "97c3bdc822df9d5bea4c269b29a28de5a5e29d70", "depth": 900}
+  ]
+}

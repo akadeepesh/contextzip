@@ -18,26 +18,30 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import random
 import re
 import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))
+sys.path.insert(0, str(HERE))
+
+import names_baseline  # noqa: E402
 
 from contextzip import detector, filters  # noqa: E402
-from contextzip.ai import heuristic  # noqa: E402
+from contextzip.ai import local  # noqa: E402
 
 MAX_CASES = 120  # per repository, newest first
 MAX_ANSWERS = 5  # a commit that changed more source files isn't one focused task
 CUTOFFS = (5, 8, 12)
-MAX_CONTENT_BYTES = 1024 * 1024
 
 SOURCE = frozenset(
     ".py .js .jsx .mjs .cjs .ts .tsx .go .rs .rb .erb .rake .java .kt .php .vue .svelte .c .h .cc .cpp .cs .swift".split()
@@ -46,7 +50,7 @@ TEST_OR_DOC_DIRS = frozenset(
     "test tests __tests__ spec specs testdata testing fixtures e2e cypress docs doc documentation examples example "
     "benchmark benchmarks bench".split()
 )
-# Test folders with names only these repositories use. For judging answers, never for ranking.
+# Test folders with names only these repositories use.
 EXTRA_TEST_DIRS = frozenset("runtime-tests test-shrinker test-graal-native-image test-jpms".split())
 TEST_NAME = re.compile(r"^(test_.*|conftest|.*_test|.*_spec|.*\.(test|spec|cy|test-d|bench)|.*Tests?)$")
 # Commits that aren't tasks someone would describe to an AI.
@@ -95,7 +99,7 @@ def fetch(work: Path, repo: dict) -> str:
 # ---------------------------------------------------------------------------
 
 _PART = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")
-STOP = heuristic._STOPWORDS | frozenset(
+STOP = names_baseline._STOPWORDS | frozenset(
     "are was not when if as by we you should can will only also some all into than then instead so no don allow support "
     "ensure using used uses more".split()
 )
@@ -138,11 +142,6 @@ def is_source(rel: str) -> bool:
     """A file that can be a right answer."""
     if any(p in EXTRA_TEST_DIRS for p in rel.split("/")[:-1]):
         return False
-    return is_code(rel)
-
-
-def is_code(rel: str) -> bool:
-    """What a ranking method may know: source code that isn't a test or an example."""
     return Path(rel).suffix.lower() in SOURCE and not is_test_or_doc(rel)
 
 
@@ -240,75 +239,36 @@ class Repo:
 # ---------------------------------------------------------------------------
 
 
-class Index:
-    """Word counts per blob, shared by every commit of a repository."""
-
-    def __init__(self, repo: Repo):
-        self.repo = repo
-        self.words: dict[str, Counter] = {}
-        self.length: dict[str, int] = {}
-        self.binary: set[str] = set()
-        self.path_words: dict[str, tuple[set[str], set[str]]] = {}
-
-    def add(self, files: dict[str, tuple[str, int]]) -> None:
-        self.repo.load({sha for sha, size in files.values() if sha not in self.words and size <= MAX_CONTENT_BYTES})
-        for rel, (sha, _size) in files.items():
-            if rel not in self.path_words:
-                folders, _, name = rel.rpartition("/")
-                self.path_words[rel] = ({stem(w) for w in split_words(name)}, {stem(w) for w in split_words(folders)})
-            if sha in self.words:
-                continue
-            data = self.repo.blobs.get(sha, b"")
-            if b"\0" in data[:512]:
-                self.binary.add(sha)
-                data = b""
-            counts: Counter = Counter()
-            for word, n in Counter(split_words(data.decode("utf-8", "replace"))).items():
-                counts[stem(word)] += n
-            self.words[sha] = counts
-            self.length[sha] = sum(counts.values())
-            self.repo.blobs[sha] = b""  # counted; free the text
+def by_name(prompt: str, sizes: dict[str, int], docs: list[local.Doc]) -> list[str]:
+    """0.9.1's fallback when Gemini was rate limited: file and folder names only."""
+    return names_baseline.select_files(prompt=prompt, file_tree=list(sizes.items()), max_files=max(CUTOFFS))
 
 
-def by_name(case: dict, files: dict, index: Index) -> list[str]:
-    """Today's fallback when Gemini is rate limited: contextzip.ai.heuristic."""
-    tree = [(rel, size) for rel, (sha, size) in files.items() if sha not in index.binary]
-    return heuristic.select_files(prompt=case["prompt"], file_tree=tree, max_files=max(CUTOFFS))
+def by_local(prompt: str, sizes: dict[str, int], docs: list[local.Doc], weights: local.Weights = local.WEIGHTS) -> list[str]:
+    """What contextzip ships: contextzip.ai.local."""
+    return [m.path for m in local.rank(prompt, docs, max(CUTOFFS), weights)]
 
 
-def bm25(case: dict, files: dict, index: Index, *, path: float = 0.0, side: float = 1.0, by_size: bool = False) -> list[str]:
-    """
-    BM25 over contents. *path* is the bonus for a prompt word in the file's
-    name (half for its folders). *side* scales down everything that isn't
-    code. *by_size* takes a file's length in bytes instead of words, so
-    nothing but the prompt's words has to be counted.
-    """
-    k1, b = 1.2, 0.75
-    length = dict(files.values()) if by_size else index.length
-    readable = [length[sha] for sha, _ in files.values() if index.length[sha]]
-    average = sum(readable) / max(len(readable), 1) or 1.0
-    scores: dict[str, float] = defaultdict(float)
-    for word in query_words(case["prompt"]):
-        found = []
-        for rel, (sha, _size) in files.items():
-            tf = index.words[sha].get(word, 0)
-            name, folders = index.path_words[rel]
-            share = (1.0 if word in name else 0.5 if word in folders else 0.0) if path else 0.0
-            if tf or share:
-                found.append((rel, tf, share, length[sha]))
-        idf = math.log(1 + (len(files) - len(found) + 0.5) / (len(found) + 0.5))
-        for rel, tf, share, size in found:
-            scores[rel] += idf * (tf * (k1 + 1) / (tf + k1 * (1 - b + b * size / average)) + path * share)
-    ranked = sorted((-s * (1.0 if is_code(rel) else side), rel) for rel, s in scores.items())
-    return [rel for _s, rel in ranked[: max(CUTOFFS)]]
+def variant(**changes) -> Callable:
+    return partial(by_local, weights=replace(local.WEIGHTS, **changes))
 
 
-METHODS = {
-    "names": by_name,
-    "bm25": bm25,
-    "bm25+path": lambda c, f, i: bm25(c, f, i, path=2.0),
-    "bm25+path+side": lambda c, f, i: bm25(c, f, i, path=2.0, side=0.5),
-    "same, no index": lambda c, f, i: bm25(c, f, i, path=2.0, side=0.5, by_size=True),
+METHODS: dict[str, Callable] = {"names": by_name, "local": by_local}
+# Compared by "tune". Never look at the report repositories to choose between these.
+VARIANTS: dict[str, Callable] = {
+    "local": by_local,
+    "definition 0": variant(definition=0.0),
+    "definition 0.5": variant(definition=0.5),
+    "definition 2": variant(definition=2.0),
+    "name 1, folder 0.5": variant(name=1.0, folder=0.5),
+    "name 3, folder 1.5": variant(name=3.0, folder=1.5),
+    "folder 0.5": variant(folder=0.5),
+    "b 0.5": variant(b=0.5),
+    "b 0.75": variant(b=0.75),
+    "k1 0.8": variant(k1=0.8),
+    "k1 2": variant(k1=2.0),
+    "side 0.4": variant(side=0.4),
+    "side 1": variant(side=1.0),
 }
 
 
@@ -317,11 +277,12 @@ METHODS = {
 # ---------------------------------------------------------------------------
 
 
-def run_repo(job: tuple[str, dict]) -> dict:
-    work, spec = job
+def run_repo(job: tuple[str, dict, bool]) -> dict:
+    work, spec, tuning = job
+    methods = VARIANTS if tuning else METHODS
     repo = Repo(repo_dir(Path(work), spec))
     cases, dropped = repo.cases()
-    index = Index(repo)
+    binary: dict[str, bool] = {}
     rows, sizes = [], []
     for case in cases:
         everything = repo.tree(case["parent"])
@@ -329,13 +290,20 @@ def run_repo(job: tuple[str, dict]) -> dict:
         if not case["answers"]:
             dropped["not in parent"] += 1
             continue
-        index.add(everything)
+        repo.load({sha for sha, size in everything.values() if size <= local.MAX_CONTENT_BYTES})
+        for sha, _ in everything.values():
+            if sha not in binary:
+                binary[sha] = b"\0" in repo.blobs.get(sha, b"")[:512]
+        everything = {rel: v for rel, v in everything.items() if not binary[v[0]]}  # neither method picks these
+        terms = local.parse_task(case["prompt"])
+        docs = {rel: local.scan(rel, repo.blobs[sha], terms) if sha in repo.blobs else local.Doc(rel) for rel, (sha, _) in everything.items()}
         sizes.append(len(everything))
         pools = {"all": everything, "source": {rel: v for rel, v in everything.items() if is_source(rel)}}
         for pool, files in pools.items():
-            for method, select in METHODS.items():
+            sizes_of, pool_docs = {rel: size for rel, (_, size) in files.items()}, [docs[rel] for rel in files]
+            for method, select in methods.items():
                 started = time.perf_counter()
-                got = select(case, files, index)
+                got = select(case["prompt"], sizes_of, pool_docs)
                 rows.append(
                     {
                         "repo": spec["repo"],
@@ -353,13 +321,17 @@ def run_repo(job: tuple[str, dict]) -> dict:
     return {"repo": spec["repo"], "group": spec["group"], "lang": spec["lang"], "files": max(sizes, default=0), "dropped": dict(dropped), "rows": rows}
 
 
+def recall(rows: list[dict], k: int) -> float:
+    return sum(len(set(r["got"][:k]) & set(r["answers"])) / len(r["answers"]) for r in rows) / max(len(rows), 1)
+
+
 def score(rows: list[dict]) -> dict:
     n = len(rows)
     if not n:
         return {"n": 0}
     out = {"n": n}
     for k in CUTOFFS:
-        out[f"r{k}"] = sum(len(set(r["got"][:k]) & set(r["answers"])) / len(r["answers"]) for r in rows) / n
+        out[f"r{k}"] = recall(rows, k)
     out["first"] = sum(bool(r["got"]) and r["got"][0] in r["answers"] for r in rows) / n
     out["empty"] = sum(not r["got"] for r in rows) / n
     out["miss8"] = sum(not set(r["got"][:8]) & set(r["answers"]) for r in rows) / n
@@ -401,7 +373,7 @@ def differences(rows: list[dict]) -> None:
 
 
 def cmd_run(work: Path, group: str | None) -> None:
-    jobs = [(str(work), r) for r in load_repos(group)]
+    jobs = [(str(work), r, False) for r in load_repos(group)]
     started = time.perf_counter()
     with ProcessPoolExecutor(max_workers=min(5, len(jobs))) as pool:
         results = list(pool.map(run_repo, jobs))
@@ -431,9 +403,28 @@ def cmd_run(work: Path, group: str | None) -> None:
     print(f"\n{time.perf_counter() - started:.0f} s")
 
 
+def cmd_tune(work: Path) -> None:
+    """Every variant on the tune repositories, each repository counting the same."""
+    with ProcessPoolExecutor(max_workers=6) as pool:
+        rows = [row for r in pool.map(run_repo, [(str(work), r, True) for r in load_repos("tune")]) for row in r["rows"]]
+    print("| Variant | R@5 | R@8 | R@10 | R@12 | First right | Files returned (of 10) | Source only R@8 |\n|---|--:|--:|--:|--:|--:|--:|--:|")
+    for method in VARIANTS:
+        per, source = [], []
+        for repo in sorted({r["repo"] for r in rows}):
+            mine = [r for r in rows if r["repo"] == repo and r["method"] == method]
+            s = score([r for r in mine if r["pool"] == "all"])
+            s["r10"] = recall([r for r in mine if r["pool"] == "all"], 10)
+            s["files"] = sum(len(r["got"][:10]) for r in mine if r["pool"] == "all") / s["n"]
+            per.append(s)
+            source.append(recall([r for r in mine if r["pool"] == "source"], 8))
+        mean = {k: sum(s[k] for s in per) / len(per) for k in per[0]}
+        cells = [f"{mean[k] * 100:.1f}" for k in ("r5", "r8", "r10", "r12", "first")]
+        print(f"| {method} | " + " | ".join(cells) + f" | {mean['files']:.1f} | {sum(source) / len(source) * 100:.1f} |")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("fetch", "run", "speed"))
+    parser.add_argument("command", choices=("fetch", "tune", "run", "speed"))
     parser.add_argument("--work", type=Path, required=True, help="folder for the clones and results")
     parser.add_argument("--group", choices=("tune", "report"))
     args = parser.parse_args()
@@ -441,6 +432,8 @@ def main() -> None:
         with ThreadPoolExecutor(7) as pool:
             for name in pool.map(lambda r: fetch(args.work, r), load_repos(args.group)):
                 print("fetched", name)
+    elif args.command == "tune":
+        cmd_tune(args.work)
     elif args.command == "run":
         cmd_run(args.work, args.group)
     else:

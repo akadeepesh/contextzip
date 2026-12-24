@@ -368,12 +368,11 @@ INDEX_HTML = r"""<!DOCTYPE html>
     resize: vertical; min-height: 76px; line-height: 1.5;
   }
 
-  .provider-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 480px; }
+  .provider-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-width: 480px; }
   .provider { border: 1px solid var(--border); border-radius: 9px; padding: 12px 10px; background: var(--panel-2); cursor: pointer; text-align: center; }
   .provider.sel { border-color: var(--add-dim); background: var(--add-bg); }
   .provider .pn { font-size: 12.5px; font-weight: 600; margin-top: 2px; }
   .provider .pd { font-size: 10px; color: var(--muted-2); margin-top: 2px; }
-  .provider.disabled { opacity: 0.4; cursor: not-allowed; }
 
   .port-input {
     width: 100px; background: var(--field); border: 1px solid var(--border); border-radius: 7px;
@@ -539,16 +538,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
             <div class="fc"><div class="toggle" id="ai-enabled-toggle"><div class="knob"></div></div></div>
           </div>
           <div class="field">
-            <div class="fl"><div class="ft">Provider</div><div class="fd">Which model selects files for --prompt. Only Gemini is currently supported end-to-end.</div></div>
+            <div class="fl"><div class="ft">Provider</div><div class="fd">What picks the files for --prompt. Gemini sees only file paths and sizes; the local search sends nothing anywhere.</div></div>
           </div>
           <div class="provider-grid" id="provider-grid">
-            <div class="provider" data-provider="gemini"><div class="pn">Gemini</div><div class="pd">default</div></div>
-            <div class="provider disabled"><div class="pn">OpenAI</div><div class="pd">coming soon</div></div>
-            <div class="provider disabled"><div class="pn">Claude</div><div class="pd">coming soon</div></div>
-            <div class="provider disabled"><div class="pn">Local</div><div class="pd">coming soon</div></div>
+            <div class="provider" data-provider="gemini"><div class="pn">Automatic</div><div class="pd">Gemini if you have a key, otherwise local search</div></div>
+            <div class="provider" data-provider="local"><div class="pn">Local search</div><div class="pd">always on this machine</div></div>
           </div>
           <div class="field">
-            <div class="fl"><div class="ft">Max files per selection</div><div class="fd">Hard cap on how many files the model may return for one --prompt run.</div></div>
+            <div class="fl"><div class="ft">Max files per selection</div><div class="fd">Hard cap on how many files one --prompt run may pick.</div></div>
             <div class="fc stepper" id="max-files-stepper">
               <button type="button" data-step="-1">−</button><span class="val" id="max-files-val">10</span><button type="button" data-step="1">+</button>
             </div>

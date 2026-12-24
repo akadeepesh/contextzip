@@ -175,7 +175,7 @@ cz pick                             # choose files in a tree, then Enter package
 cz include src/ app/                # only these folders
 cz exclude tests/ '*.snap'          # everything except these
 cz include src/ .env                # .env too, with its values redacted
-cz --prompt "fix the login redirect bug"    # let AI pick the relevant files
+cz --prompt "fix the login redirect bug"    # only the files this task needs
 cz github.com/user/repo             # a GitHub, GitLab or Bitbucket repo, without cloning it
 cz --here                           # only the folder you're in (monorepos)
 cz stacks                           # the languages and frameworks it recognises
@@ -289,13 +289,17 @@ pip install "contextzip[mcp]"      # Python 3.10+
 
 之后智能体可以打包项目或仓库、预览并应用回复、列出快照以及打开 Pull Request。所有工具见 [CLI.md](https://github.com/akadeepesh/contextzip/blob/main/CLI.md#contextzip-mcp)。
 
-### 让 AI 挑选文件
+### 为任务挑选文件
 
 ```bash
 cz --prompt "add rate limiting to the login endpoint"
 ```
 
-描述任务，[Gemini](https://ai.google.dev/) 只挑出相关的文件；ZIP 中还会附带一份描述任务的 `prompt.txt`。它需要一个免费的 Gemini API 密钥，首次使用时 contextzip 会引导你获取。只发送文件的**路径和大小**以及你的提示词，从不发送文件内容。如果 Gemini 被限流，会改用本地基于关键词的选择器。
+描述任务，contextzip 会在你的文件中搜索其中的词，并打包最匹配的文件，最多 10 个。搜索在你的电脑上进行，不需要 API 密钥，也不发送任何内容。ZIP 中还会附带一份描述任务的 `prompt.txt`，用 `--dry-run` 可以查看会选中哪些文件以及原因。
+
+它匹配的是词，不是含义，所以请使用代码里的词："rate limit the login view" 比 "stop people guessing passwords" 效果更好。
+
+如果你设置了 Gemini API 密钥，则由 [Gemini](https://ai.google.dev/) 来挑选文件。它只会收到文件的**路径和大小**、你的提示词以及检测到的技术栈，从不会收到文件内容。在 `"ai"` 中设置 `"provider": "local"` 可始终在本机搜索。
 
 ### 手动选择文件
 
@@ -346,7 +350,7 @@ contextzip 运行你的命令并监视其输出。一旦出现堆栈跟踪（可
 | `cz include PATH…` | **只**打包这些路径 |
 | `cz exclude PATTERN…` | 打包**除**这些模式之外的一切 |
 | `cz --git-changes` | 只打包已修改、已暂存和未跟踪的文件 |
-| `cz --prompt "task"` | 让 Gemini 只挑出与任务相关的文件 |
+| `cz --prompt "task"` | 只打包任务需要的文件 |
 | `cz tokens [PATH…]` | 显示 token 分布，以及是否能放进 Claude、ChatGPT 和 Gemini |
 | `cz github.com/user/repo` | 无需克隆即可打包 GitHub、GitLab 或 Bitbucket 仓库 |
 | `cz apply [ZIP]` | 安全地把 AI 返回的 ZIP 写回项目 |
@@ -357,7 +361,7 @@ contextzip 运行你的命令并监视其输出。一旦出现堆栈跟踪（可
 | `cz doctor` | 检查在本机上是否一切正常 |
 | `cz completions --install` | 为 bash、zsh、fish 或 PowerShell 配置 Tab 补全 |
 | `cz watch -- COMMAND` | 运行命令，出错时打包调试上下文 |
-| `cz config …` | Gemini 密钥、工作区位置和可视化配置界面 |
+| `cz config …` | 工作区位置、可选的 Gemini 密钥和可视化配置界面 |
 | `cz mcp` | 运行面向 AI 智能体的 MCP 服务器 |
 | `cz update` | 更新到最新版本 |
 | `cz setup-path` | 当 pip 没有把 `cz` 加入 PATH 时修复它 |
@@ -371,7 +375,7 @@ contextzip 运行你的命令并监视其输出。一旦出现堆栈跟踪（可
 |---|---|---|
 | `--include PATH` | `-i` | 只包含这些路径下的文件。指定一个被排除的路径（如 `.env`）会把它带回来。可重复。 |
 | `--exclude PATTERN` | `-e` | 额外的排除模式（gitignore 语法）。可重复。 |
-| `--prompt TEXT` | `-p` | 让 Gemini 挑选与该任务相关的文件。 |
+| `--prompt TEXT` | `-p` | 只打包该任务需要的文件。 |
 | `--git-changes` | | 只包含 git 报告为已修改的文件。 |
 | `--dry-run` | `-n` | 显示会包含哪些内容，但不创建 ZIP。 |
 | `--output FILE` | `-o` | 把 ZIP 写到这个确切路径。 |
@@ -402,7 +406,8 @@ contextzip 运行你的命令并监视其输出。一旦出现堆栈跟踪（可
   "workspace_location": "git-root",            // "git-root" | "cwd" | "/some/path"
   "ai": {
     "enabled": true,
-    "max_files": 10,                           // cap on files the AI may select
+    "provider": "local",                       // never ask Gemini, even if you have a key
+    "max_files": 10,                           // the most files --prompt may pick
     "prompt_template": "We use pytest, not unittest."  // prepended to every prompt.txt
   },
   "limits": {
@@ -493,7 +498,7 @@ pkg = create_zip(get_files(repo.project_dir), output=repo.zip_path)
 ## 隐私与安全
 
 - **默认本地运行。** 打包、`apply`、`watch` 和配置界面从不发起网络请求。
-- **网络使用需主动开启，且仅限三项功能：** `--prompt` 向 Gemini API 发送文件路径、大小和你的提示词，从不发送文件内容。打包远程仓库会从对应平台下载，`apply --pr` 会在 GitHub 上打开 Pull Request。`cz update` 会向 PyPI 查询最新版本号。
+- **网络使用需主动开启。** 只有以下功能会用到：设置了 Gemini 密钥时的 `--prompt`（发送文件路径、大小、你的提示词和检测到的技术栈，从不发送文件内容）、打包远程仓库（从其平台下载）、`apply --pr`（把修改过的文件推送到 GitHub 并打开 Pull Request），以及 `cz update` 和 `cz doctor --online`（向 PyPI 查询最新版本号）。
 - **没有遥测。** 不收集、不回传任何数据。
 - **机密会被排除或脱敏。** 见 [机密](#机密)。
 

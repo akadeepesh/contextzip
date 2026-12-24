@@ -865,29 +865,29 @@ def print_package_summary(
 
 
 def print_ai_selection(
-    selected_paths: list[Path],
+    selection,
     project_dir: Path,
     prompt: str,
     *,
-    verbose: bool = False,
-    method: str = "gemini",
+    by_gemini: bool,
+    preview: bool = False,
     con: Console = console,
 ) -> None:
-    """One line: how many files were picked, by what, and for what task."""
-    n = len(selected_paths)
+    """How many files were picked, by what, for what task, and each file with why, best first."""
+    n = len(selection.paths)
     files = f'{n} file{"s" if n != 1 else ""}'
-    label = f"Gemini selected {files}" if method == "gemini" else f"Selected {files} by keyword match"
-    ok(label, f'for "{prompt}"', con=con)
-    info("prompt.txt will be included in the ZIP", con=con)
-
-    if verbose:
-        for p in sorted(selected_paths):
-            try:
-                rel = p.relative_to(project_dir).as_posix()
-                size = human_size(p.stat().st_size)
-            except (ValueError, OSError):
-                rel, size = str(p), "?"
-            con.print(f"  [cyan]·[/] {escape(rel)}  [dim]{size}[/]")
+    label = f"Gemini selected {files}" if by_gemini else f"Found {files}"
+    ok(label, literal(f'for "{prompt}"'), con=con)
+    for path in selection.paths:
+        try:
+            rel = path.relative_to(project_dir).as_posix()
+        except ValueError:
+            rel = str(path)
+        words = selection.reasons.get(path)
+        why = f"  [dim]matches: {escape(', '.join(words))}[/]" if words else ""
+        con.print(f"  [cyan]·[/] {escape(rel)}{why}", highlight=False, soft_wrap=True)
+    if not preview:
+        info("prompt.txt will be included in the ZIP", con=con)
 
 
 # ---------------------------------------------------------------------------

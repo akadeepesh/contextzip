@@ -35,6 +35,7 @@ def write_scan_report(
     mode: str,
     ai_prompt: str | None = None,
     ai_selected: list[Path] | None = None,
+    ai_selection=None,
     large_file_warn_bytes: int,
     redacted: list[tuple[Path, list[str]]] | None = None,
     skipped_in_zip: list[tuple[Path, str]] | None = None,
@@ -128,6 +129,12 @@ def write_scan_report(
         w("AI selection")
         w(f'  prompt   : "{ai_prompt}"')
         w(f"  selected : {len(ai_selected or [])} file(s)")
+        if ai_selection is not None:
+            w("  by       : " + ("Gemini, from paths and sizes" if ai_selection.method == "gemini" else "a search on this machine"))
+            for p in ai_selected or []:
+                words = ai_selection.reasons.get(p)
+                if words:
+                    w(f"  {p.relative_to(project_dir).as_posix():<60} matches: {', '.join(words)}")
         w("")
 
     if resolved.large_files:

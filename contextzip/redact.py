@@ -228,8 +228,13 @@ def is_sensitive_path(rel: PurePath | str) -> bool:
 
 
 def count_sensitive_paths(rels: Iterable[str]) -> int:
+    """How many of *rels* are secret files (see sensitive_paths)."""
+    return len(sensitive_paths(rels))
+
+
+def sensitive_paths(rels: Iterable[str]) -> set[str]:
     """
-    How many of *rels* (POSIX paths relative to the project root) are
+    Those of *rels* (POSIX paths relative to the project root) that are
     secret files: the same test as is_sensitive_path, with each folder
     checked once, so tens of thousands of left-out files stay fast.
     """
@@ -243,12 +248,12 @@ def count_sensitive_paths(rels: Iterable[str]) -> int:
             folder_cache[folder] = hit
         return hit
 
-    count = 0
+    found: set[str] = set()
     for rel in rels:
         folder = rel.rpartition("/")[0]
         if (folder and folder_is_secret(folder)) or _SECRET_SPEC.match_file(rel):
-            count += 1
-    return count
+            found.add(rel)
+    return found
 
 
 def is_env_file(rel: PurePath | str) -> bool:

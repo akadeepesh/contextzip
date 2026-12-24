@@ -6,7 +6,7 @@ Only the latest release receives security fixes. Run `contextzip update` (or `pi
 
 | Version | Supported |
 | ------- | --------- |
-| Latest 0.4.x | ✅ |
+| Latest release | ✅ |
 | Older | ❌ |
 
 ## Reporting a vulnerability
@@ -28,12 +28,14 @@ contextzip is a local CLI tool. It reads your project and writes ZIP archives th
 
 ### Network access
 
-Packaging, `apply-zip`, `watch` and the config UI work entirely offline. Only two features make network requests, and only when you use them:
+Packaging, `apply`, `watch` and the config UI work entirely offline. So does `--prompt` unless you set a Gemini key: it searches your files on your machine. Only these features make network requests, and only when you use them:
 
 | Feature | What is sent | Where |
 |---|---|---|
-| `contextzip --prompt "…"` | Your prompt, plus the **paths and sizes** of files that already passed the exclusion rules. File contents are never sent. | Google Gemini API (`generativelanguage.googleapis.com`) |
-| `contextzip update` | A request for the latest version number | PyPI (`pypi.org`) |
+| `contextzip --prompt "…"`, only if you have set a Gemini API key and `ai.provider` isn't `"local"` | Your prompt, the detected stack, and the **paths and sizes** of files that already passed the exclusion rules. File contents are never sent. | Google Gemini API (`generativelanguage.googleapis.com`) |
+| Packaging a remote repository (`contextzip github.com/user/repo`) | The repository's name, and your access token if you have one for that host | GitHub, GitLab or Bitbucket |
+| `contextzip apply --pr` | The changed files, the commit message and your access token | GitHub |
+| `contextzip update`, `contextzip doctor --online` | A request for the latest version number | PyPI (`pypi.org`) |
 
 There is no telemetry, analytics or background "phone home".
 
@@ -63,7 +65,8 @@ Every run writes a report next to the ZIP listing what was redacted and what was
 - **Config UI.** `contextzip config --ui` binds to `127.0.0.1` only, requires a random one-time session token on every request and shuts itself down after saving or after a period of inactivity.
 - **Review page.** `contextzip apply-zip --review` uses the same model: `127.0.0.1` only, a random session token on every request, no outbound requests, and it shuts down when you apply, cancel or leave it idle. The page only sends your decisions back; the CLI does the writing.
 - **Secrets on the way back.** Files that were redacted when packaged are merged against the redacted copy when an AI returns them, so `apply-zip` never writes a `[REDACTED]` placeholder over a real value. Entries in a returned ZIP that point outside the project (absolute paths, drive letters, `..`) make `apply-zip` refuse the whole ZIP.
-- **API key storage.** Your Gemini key is stored in your personal config (`~/.config/contextzip/config.json`, or `%APPDATA%\contextzip\config.json` on Windows), never in the project. You can provide it with the `GEMINI_API_KEY` environment variable instead.
+- **Local search.** `--prompt` never opens a secret file, such as a `.env` you chose to include; it only looks at its path. Spring Boot config is redacted before it is searched. It keeps no index or cache, and the output and report show only words from your own prompt.
+- **API key storage.** If you add a Gemini key, it is stored in your personal config (`~/.config/contextzip/config.json`, or `%APPDATA%\contextzip\config.json` on Windows), never in the project. You can provide it with the `GEMINI_API_KEY` environment variable instead.
 
 ## Scope
 

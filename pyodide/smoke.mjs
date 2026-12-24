@@ -61,4 +61,10 @@ assert.equal(applied.ok, true, JSON.stringify(applied));
 assert.deepEqual(applied.result.written, ["src/index.js"]);
 assert.equal(py.FS.readFile("/project/src/index.js", { encoding: "utf8" }), "module.exports = 2;\n");
 
-console.log(`contextzip ${packaged.version} works in Pyodide ${py.version}: packaged ${packaged.zip.files} files (${packaged.zip.tokens.total} tokens, ${packaged.zip.tokens.method}), applied a flattened reply`);
+// The local file search: no key, no network.
+const picked = run(["--prompt", "change what the module exports", "--no-clipboard"], "/project");
+assert.equal(picked.ok, true, JSON.stringify(picked));
+assert.equal(picked.ai.method, "local");
+assert.deepEqual(picked.ai.selected, ["src/index.js"]);
+
+console.log(`contextzip ${packaged.version} works in Pyodide ${py.version}: packaged ${packaged.zip.files} files (${packaged.zip.tokens.total} tokens, ${packaged.zip.tokens.method}), applied a flattened reply, found a file for a task`);

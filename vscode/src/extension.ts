@@ -17,6 +17,7 @@ import {
   packageSummary,
   fitSummary,
   tooBigForAny,
+  needsGeminiKey,
   FitInfo,
   planCounts,
   safeFiles,
@@ -195,9 +196,9 @@ function openCliTerminal(bin: Binary, args: string[], cwd: string): void {
 
 async function showFailure(result: CliResult, cwd: string, retryArgs?: string[]): Promise<void> {
   const error = result.error ?? "contextzip failed";
-  if (/gemini api key/i.test(error) && retryArgs) {
+  if (needsGeminiKey(error) && retryArgs) {
     const choice = await vscode.window.showErrorMessage(
-      "Picking files for a task needs a free Gemini API key. contextzip can walk you through it in a terminal.",
+      "This contextzip version needs a free Gemini API key to pick files for a task. Version 0.9.2 and later don't: update it, or set up a key in a terminal.",
       "Set Up in Terminal"
     );
     if (choice) openCliTerminal(binary(), retryArgs, cwd);
@@ -278,7 +279,7 @@ async function packageForTask(): Promise<void> {
   if (!folder) return;
   const task = await vscode.window.showInputBox({
     title: "Package files for a task",
-    prompt: "Describe the task. Gemini picks the files that matter from their paths and sizes; contents never leave your machine.",
+    prompt: "Describe the task, using words from your code. contextzip finds the files that match; their contents never leave your machine.",
     placeHolder: "fix the login redirect bug",
     ignoreFocusOut: true,
   });

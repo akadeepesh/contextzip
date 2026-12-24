@@ -1,9 +1,8 @@
 """
-cli_ai.py — AI-powered file selection helpers for the contextzip CLI.
+cli_ai.py — Runs file selection for --prompt and shows how it went.
 
-Wraps the ai.selector layer with progress display, heuristic fallback
-warnings, error handling, and dry-run preview rendering. All functions
-raise SystemExit on hard failure so cli.py's _run() stays clean.
+Wraps ai/selector.py with a progress line, the rate-limit warning and error
+handling. Raises SystemExit on a hard failure, so cli.py stays clean.
 
 Imported by cli.py; nothing here imports from cli.py (no circular deps).
 """
@@ -15,18 +14,13 @@ from pathlib import Path
 from rich.console import Console
 
 from contextzip.cli_display import (
-    console,  # noqa: E402  (one console, so --json silences it)
+    console,  # one console, so --json silences it
     err,
     info,
     print_ai_selection,
     status,
     warn,
 )
-from contextzip.filters import normalize_pattern  # noqa: F401  (re-exported for cli.py)
-
-# ---------------------------------------------------------------------------
-# AI selection (full run — produces ZIP)
-# ---------------------------------------------------------------------------
 
 
 def run_ai_selection(
@@ -35,30 +29,26 @@ def run_ai_selection(
     project_dir: Path,
     prompt: str,
     ecosystem: str,
-    api_key: str,
+    api_key: str | None,
     max_files: int | None = None,
     prompt_template: str = "",
+    preview: bool = False,
     con: Console = console,
-) -> tuple[list[Path], str]:
+):
     """
-    Call the AI selector and return (selected_paths, prompt_txt).
+    Pick the files for *prompt* (see ai.selector.ai_select), print them, and
+    return the Selection. It may be empty: what that means is up to the caller.
 
-    *max_files* caps how many files the selector may return — typically a
-    project's `ai.max_files` preference (.contextzip/config.json). None
-    falls back to each backend's own built-in default.
-
-    *prompt_template*, if non-empty, is a project's `ai.prompt_template`
-    preference, prepended to the generated prompt.txt.
-
-    Handles progress display, heuristic-fallback warning, and Gemini
-    errors. Raises SystemExit(1) on hard failure.
+    *preview* is a dry run: no ZIP follows, so none is mentioned.
+    Exits with code 1 when Gemini fails for any reason but its rate limit.
     """
-    from contextzip.ai.gemini import GeminiError
-    from contextzip.ai.selector import USED_HEURISTIC, ai_select
+    from contextzip.ai.selector import USED_GEMINI, ai_select
 
-    with status("[cyan]Asking Gemini to select relevant files…[/]", con=con):
+    label = "Asking Gemini to select relevant files…" if api_key else "Searching your files for the task…"
+    failure = None
+    with status(f"[cyan]{label}[/]", con=con):
         try:
-            selected_paths, prompt_txt, method = ai_select(
+            selection = ai_select(
                 resolved=resolved,
                 project_dir=project_dir,
                 prompt=prompt,
@@ -67,55 +57,19 @@ def run_ai_selection(
                 max_files=max_files,
                 prompt_template=prompt_template,
             )
-        except GeminiError as exc:
-            err(f"Gemini error: {exc}")
-            raise SystemExit(1)
+        except Exception as exc:
+            from contextzip.ai.gemini import GeminiError
 
-    if method == USED_HEURISTIC:
-        warn("Gemini rate limited — used keyword heuristic instead (less precise)")
+            if not isinstance(exc, GeminiError):
+                raise
+            failure = exc
+    if failure is not None:
+        err(f"Gemini error: {failure}")
+        info('To search your files without Gemini, set "ai": {"provider": "local"} in .contextzip/config.json.')
+        raise SystemExit(1)
 
-    print_ai_selection(selected_paths, project_dir, prompt, method=method, con=con)
-    return selected_paths, prompt_txt
-
-
-# ---------------------------------------------------------------------------
-# AI selection preview (dry-run — no ZIP)
-# ---------------------------------------------------------------------------
-
-
-def run_ai_selection_preview(
-    *,
-    resolved,
-    project_dir: Path,
-    prompt: str,
-    ecosystem: str,
-    api_key: str,
-    max_files: int | None = None,
-    con: Console = console,
-) -> None:
-    """
-    Run AI selection and display the result without creating a ZIP.
-    Used when --dry-run and --prompt are combined.
-    """
-    from contextzip.ai.gemini import GeminiError
-    from contextzip.ai.selector import USED_HEURISTIC, ai_select
-
-    with status("[cyan]Asking Gemini to select relevant files…[/]", con=con):
-        try:
-            selected_paths, _, method = ai_select(
-                resolved=resolved,
-                project_dir=project_dir,
-                prompt=prompt,
-                ecosystem=ecosystem,
-                api_key=api_key,
-                max_files=max_files,
-            )
-        except GeminiError as exc:
-            err(f"Gemini error: {exc}")
-            raise SystemExit(1)
-
-    if method == USED_HEURISTIC:
-        warn("Gemini rate limited — used keyword heuristic instead (less precise)")
-
-    print_ai_selection(selected_paths, project_dir, prompt, method=method, con=con)
-    info("Dry run — no ZIP created. Remove --dry-run to package these files.")
+    if selection.rate_limited:
+        warn("Gemini is rate limited, so your files were searched on this machine instead")
+    if selection.paths:
+        print_ai_selection(selection, project_dir, prompt, by_gemini=selection.method == USED_GEMINI, preview=preview, con=con)
+    return selection

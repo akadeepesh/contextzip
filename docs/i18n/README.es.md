@@ -175,7 +175,7 @@ cz pick                             # choose files in a tree, then Enter package
 cz include src/ app/                # only these folders
 cz exclude tests/ '*.snap'          # everything except these
 cz include src/ .env                # .env too, with its values redacted
-cz --prompt "fix the login redirect bug"    # let AI pick the relevant files
+cz --prompt "fix the login redirect bug"    # only the files this task needs
 cz github.com/user/repo             # a GitHub, GitLab or Bitbucket repo, without cloning it
 cz --here                           # only the folder you're in (monorepos)
 cz stacks                           # the languages and frameworks it recognises
@@ -289,13 +289,17 @@ pip install "contextzip[mcp]"      # Python 3.10+
 
 Un agente puede entonces empaquetar un proyecto o un repositorio, previsualizar y aplicar una respuesta, listar instantáneas y abrir un pull request. Consulta [CLI.md](https://github.com/akadeepesh/contextzip/blob/main/CLI.md#contextzip-mcp) para ver todas las herramientas.
 
-### Deja que la IA elija los archivos
+### Elige los archivos para una tarea
 
 ```bash
 cz --prompt "add rate limiting to the login endpoint"
 ```
 
-Describe la tarea y [Gemini](https://ai.google.dev/) elige solo los archivos que importan; el ZIP también lleva un `prompt.txt` que describe la tarea. Necesita una clave de API de Gemini gratuita, y contextzip te guía la primera vez. Solo se envían las **rutas y tamaños** de los archivos más tu prompt, nunca su contenido. Si Gemini tiene límite de peticiones, toma el relevo un selector local basado en palabras clave.
+Describe la tarea y contextzip busca sus palabras en tus archivos y empaqueta los que mejor encajan, hasta 10. La búsqueda se hace en tu equipo, no necesita clave de API y no envía nada. El ZIP también lleva un `prompt.txt` que describe la tarea, y `--dry-run` muestra qué archivos elegiría y por qué.
+
+Compara palabras, no significados, así que usa las palabras de tu código: "rate limit the login view" funciona mejor que "stop people guessing passwords".
+
+Si tienes configurada una clave de API de Gemini, [Gemini](https://ai.google.dev/) elige los archivos en su lugar. Recibe las **rutas y tamaños** de los archivos, tu prompt y el stack detectado, nunca su contenido. Pon `"provider": "local"` dentro de `"ai"` para buscar siempre en tu equipo.
 
 ### Elige los archivos a mano
 
@@ -346,7 +350,7 @@ contextzip ejecuta tu comando y vigila su salida. Cuando aparece un stack trace 
 | `cz include PATH…` | Empaqueta **solo** estas rutas |
 | `cz exclude PATTERN…` | Empaqueta todo **excepto** estos patrones |
 | `cz --git-changes` | Empaqueta solo archivos modificados, preparados y sin seguimiento |
-| `cz --prompt "task"` | Deja que Gemini elija solo los archivos relevantes para una tarea |
+| `cz --prompt "task"` | Empaqueta solo los archivos que necesita una tarea |
 | `cz tokens [PATH…]` | Muestra dónde están los tokens y si cabe en Claude, ChatGPT y Gemini |
 | `cz github.com/user/repo` | Empaqueta un repositorio de GitHub, GitLab o Bitbucket sin clonarlo |
 | `cz apply [ZIP]` | Escribe en tu proyecto, de forma segura, un ZIP devuelto por la IA |
@@ -357,7 +361,7 @@ contextzip ejecuta tu comando y vigila su salida. Cuando aparece un stack trace 
 | `cz doctor` | Comprueba que todo funciona en esta máquina |
 | `cz completions --install` | Autocompletado con Tab para bash, zsh, fish o PowerShell |
 | `cz watch -- COMMAND` | Ejecuta un comando y empaqueta contexto de depuración cuando aparece un error |
-| `cz config …` | Clave de Gemini, ubicación del workspace y la interfaz visual de configuración |
+| `cz config …` | Ubicación del workspace, la clave opcional de Gemini y la interfaz visual de configuración |
 | `cz mcp` | Ejecuta el servidor MCP para agentes de IA |
 | `cz update` | Actualiza a la última versión |
 | `cz setup-path` | Pone `cz` en tu PATH cuando pip no lo hizo |
@@ -371,7 +375,7 @@ contextzip ejecuta tu comando y vigila su salida. Cuando aparece un stack trace 
 |---|---|---|
 | `--include PATH` | `-i` | Incluye solo archivos bajo estas rutas. Nombrar una ruta excluida (como `.env`) la recupera. Repetible. |
 | `--exclude PATTERN` | `-e` | Patrones de exclusión adicionales (sintaxis de gitignore). Repetible. |
-| `--prompt TEXT` | `-p` | Deja que Gemini elija los archivos relevantes para esta tarea. |
+| `--prompt TEXT` | `-p` | Empaqueta solo los archivos que necesita esta tarea. |
 | `--git-changes` | | Incluye solo los archivos que git marca como cambiados. |
 | `--dry-run` | `-n` | Muestra qué se incluiría sin crear el ZIP. |
 | `--output FILE` | `-o` | Escribe el ZIP en esta ruta exacta. |
@@ -402,7 +406,8 @@ Los dos archivos de configuración son opcionales. Los ajustes por proyecto est�
   "workspace_location": "git-root",            // "git-root" | "cwd" | "/some/path"
   "ai": {
     "enabled": true,
-    "max_files": 10,                           // cap on files the AI may select
+    "provider": "local",                       // never ask Gemini, even if you have a key
+    "max_files": 10,                           // the most files --prompt may pick
     "prompt_template": "We use pytest, not unittest."  // prepended to every prompt.txt
   },
   "limits": {
@@ -493,7 +498,7 @@ Todas las excepciones heredan de `ContextzipError`. Las firmas completas están 
 ## Privacidad y seguridad
 
 - **Local por defecto.** Empaquetar, `apply`, `watch` y la interfaz de configuración nunca hacen peticiones de red.
-- **El uso de red es opcional y se limita a tres funciones:** `--prompt` envía rutas, tamaños y tu prompt a la API de Gemini, nunca el contenido de los archivos. Empaquetar un repo remoto lo descarga de ese servicio, y `apply --pr` abre un pull request en GitHub. `cz update` pregunta a PyPI por el número de la última versión.
+- **El uso de red es opcional.** Solo lo usan: `--prompt` si tienes una clave de Gemini (envía rutas, tamaños, tu prompt y el stack detectado, nunca el contenido de los archivos), empaquetar un repo remoto (lo descarga de su servicio), `apply --pr` (sube los archivos modificados a GitHub y abre un pull request) y `cz update` o `cz doctor --online` (preguntan a PyPI por el número de la última versión).
 - **Sin telemetría.** No se recopila ni se envía nada.
 - **Los secretos se excluyen o se censuran.** Ver [Secretos](#secretos).
 

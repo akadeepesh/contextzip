@@ -175,7 +175,7 @@ cz pick                             # choose files in a tree, then Enter package
 cz include src/ app/                # only these folders
 cz exclude tests/ '*.snap'          # everything except these
 cz include src/ .env                # .env too, with its values redacted
-cz --prompt "fix the login redirect bug"    # let AI pick the relevant files
+cz --prompt "fix the login redirect bug"    # only the files this task needs
 cz github.com/user/repo             # a GitHub, GitLab or Bitbucket repo, without cloning it
 cz --here                           # only the folder you're in (monorepos)
 cz stacks                           # the languages and frameworks it recognises
@@ -289,13 +289,17 @@ pip install "contextzip[mcp]"      # Python 3.10+
 
 エージェントは、プロジェクトやリポジトリのパック、返答のプレビューと適用、スナップショットの一覧、プルリクエストの作成ができるようになります。全ツールは [CLI.md](https://github.com/akadeepesh/contextzip/blob/main/CLI.md#contextzip-mcp) を参照してください。
 
-### AI にファイルを選ばせる
+### タスクに必要なファイルを選ぶ
 
 ```bash
 cz --prompt "add rate limiting to the login endpoint"
 ```
 
-タスクを説明すると、[Gemini](https://ai.google.dev/) が関係するファイルだけを選びます。ZIP にはタスクを説明する `prompt.txt` も入ります。無料の Gemini API キーが必要で、初回は contextzip が取得手順を案内します。送信されるのはファイルの**パスとサイズ**、そしてプロンプトだけで、ファイルの中身は決して送られません。Gemini がレート制限にかかった場合は、ローカルのキーワードベースのセレクターが代わりに動きます。
+タスクを説明すると、contextzip がその単語をファイルの中から検索し、最も合うファイルを最大 10 個パックします。検索は手元のマシンで行われ、API キーは不要で、何も送信しません。ZIP にはタスクを説明する `prompt.txt` も入ります。`--dry-run` を付けると、どのファイルがなぜ選ばれるかを確認できます。
+
+意味ではなく単語で照合するので、コードで使っている単語を書いてください。"rate limit the login view" のほうが "stop people guessing passwords" よりうまくいきます。
+
+Gemini API キーを設定している場合は、代わりに [Gemini](https://ai.google.dev/) がファイルを選びます。送られるのはファイルの**パスとサイズ**、プロンプト、検出したスタックだけで、ファイルの中身は決して送られません。常に手元で検索するには、`"ai"` の中に `"provider": "local"` を設定します。
 
 ### 手でファイルを選ぶ
 
@@ -346,7 +350,7 @@ contextzip がコマンドを実行して出力を監視します。スタック
 | `cz include PATH…` | これらのパス**だけ**をパック |
 | `cz exclude PATTERN…` | これらのパターン**以外**をすべてパック |
 | `cz --git-changes` | 変更済み・ステージ済み・未追跡のファイルだけをパック |
-| `cz --prompt "task"` | タスクに関係するファイルだけを Gemini に選ばせる |
+| `cz --prompt "task"` | タスクに必要なファイルだけをパックする |
 | `cz tokens [PATH…]` | トークンの内訳と、Claude・ChatGPT・Gemini に収まるかを表示 |
 | `cz github.com/user/repo` | GitHub・GitLab・Bitbucket のリポジトリをクローンせずにパック |
 | `cz apply [ZIP]` | AI が返した ZIP を安全にプロジェクトへ書き戻す |
@@ -357,7 +361,7 @@ contextzip がコマンドを実行して出力を監視します。スタック
 | `cz doctor` | このマシンですべてが動くかをチェック |
 | `cz completions --install` | bash・zsh・fish・PowerShell のタブ補完 |
 | `cz watch -- COMMAND` | コマンドを実行し、エラー発生時にデバッグ用コンテキストをパック |
-| `cz config …` | Gemini キー、ワークスペースの場所、ビジュアル設定 UI |
+| `cz config …` | ワークスペースの場所、任意の Gemini キー、ビジュアル設定 UI |
 | `cz mcp` | AI エージェント向け MCP サーバーを起動 |
 | `cz update` | 最新リリースに更新 |
 | `cz setup-path` | pip が `cz` を PATH に入れなかったときに修正 |
@@ -371,7 +375,7 @@ contextzip がコマンドを実行して出力を監視します。スタック
 |---|---|---|
 | `--include PATH` | `-i` | これらのパス以下のファイルだけを含める。除外されたパス（`.env` など）を指定すると戻せる。複数指定可。 |
 | `--exclude PATTERN` | `-e` | 追加の除外パターン（gitignore 構文）。複数指定可。 |
-| `--prompt TEXT` | `-p` | このタスクに関係するファイルを Gemini に選ばせる。 |
+| `--prompt TEXT` | `-p` | このタスクに必要なファイルだけをパックする。 |
 | `--git-changes` | | git が変更ありと報告するファイルだけを含める。 |
 | `--dry-run` | `-n` | ZIP を作らずに、何が含まれるかを表示する。 |
 | `--output FILE` | `-o` | ZIP をこのパスに書き出す。 |
@@ -402,7 +406,8 @@ contextzip がコマンドを実行して出力を監視します。スタック
   "workspace_location": "git-root",            // "git-root" | "cwd" | "/some/path"
   "ai": {
     "enabled": true,
-    "max_files": 10,                           // cap on files the AI may select
+    "provider": "local",                       // never ask Gemini, even if you have a key
+    "max_files": 10,                           // the most files --prompt may pick
     "prompt_template": "We use pytest, not unittest."  // prepended to every prompt.txt
   },
   "limits": {
@@ -493,7 +498,7 @@ pkg = create_zip(get_files(repo.project_dir), output=repo.zip_path)
 ## プライバシーとセキュリティ
 
 - **既定でローカル。** パック、`apply`、`watch`、設定 UI はネットワークリクエストを一切行いません。
-- **ネットワーク利用はオプトインで、3 つの機能に限られます：** `--prompt` はファイルのパス、サイズ、プロンプトを Gemini API に送ります（ファイルの中身は送りません）。リモートリポジトリのパックはそのホストからダウンロードし、`apply --pr` は GitHub でプルリクエストを作成します。`cz update` は PyPI に最新のバージョン番号を問い合わせます。
+- **ネットワーク利用はオプトインです。** 使うのは次の場合だけです：Gemini キーがあるときの `--prompt`（ファイルのパス、サイズ、プロンプト、検出したスタックを送信。中身は送りません）、リモートリポジトリのパック（ホストからダウンロード）、`apply --pr`（変更したファイルを GitHub にプッシュしてプルリクエストを作成）、`cz update` と `cz doctor --online`（PyPI に最新のバージョン番号を問い合わせ）。
 - **テレメトリなし。** 何も収集・送信しません。
 - **シークレットは除外またはマスクされます。** [シークレット](#シークレット) を参照。
 

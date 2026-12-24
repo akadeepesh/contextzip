@@ -14,7 +14,7 @@ Web chats are great at whole-project changes, but getting a project in and the a
 | **contextzip: Package Project for AI** | The whole project. Also the `cz` button in the status bar. |
 | **Package for AI (only these)** | Right-click files or folders in the Explorer. |
 | **contextzip: Package Git Changes for AI** | Only staged, modified and untracked files. |
-| **contextzip: Package Files for a Task…** | Describe the task; Gemini picks the files from their paths and sizes (contents never leave your machine). Needs a free Gemini API key. |
+| **contextzip: Package Files for a Task…** | Describe the task; contextzip searches your files for its words, on your machine, and packages the ones that fit best. No API key needed. If you have set a Gemini key, Gemini picks from file paths and sizes instead (never contents). |
 | **contextzip: Package a GitHub, GitLab or Bitbucket Repository…** | A repository URL or a link to a branch's folder, without cloning. |
 | **contextzip: Apply AI Changes from a ZIP…** | Pick the AI's ZIP, or right-click a `.zip` in the Explorer. |
 
@@ -44,6 +44,6 @@ Works in VS Code 1.90+, Cursor, Windsurf and VSCodium. In a remote window (SSH, 
 
 ## Privacy
 
-Everything runs on your machine. The only network use is the optional task-based file picker (paths and sizes to Gemini) and fetching a remote repository when you ask for one. No telemetry.
+Everything runs on your machine. The only network use is fetching a remote repository when you ask for one, and picking files for a task if you have set a Gemini key (it gets your task, the detected stack, and file paths and sizes). No telemetry.
 
 [Documentation](https://www.contextzipcli.com) · [Source](https://github.com/akadeepesh/contextzip) · MIT licensed

@@ -61,7 +61,8 @@ def onboard_api_key(*, con: Console = console) -> str | None:
     user declined or provided nothing.
     """
     con.print()
-    warn("--prompt requires a free Gemini API key (Google AI Studio, no card needed)")
+    info("Optional: with a free Gemini API key (Google AI Studio, no card needed), Gemini picks the files for --prompt")
+    info("from their paths and sizes. Without one, --prompt searches your files on this machine.")
     info(f"Get one at: {GEMINI_KEY_URL}")
     con.print()
 
@@ -96,10 +97,10 @@ def onboard_api_key(*, con: Console = console) -> str | None:
     try:
         save_api_key(key)
         ok("Key saved", str(config_path()))
-        info("You won't be asked again. Run contextzip config --reset-key to change it.")
+        info("To change it: contextzip config --reset-key")
     except OSError as exc:
         warn(f"Could not save key to disk ({exc})")
-        info("Set GEMINI_API_KEY as an environment variable to avoid this prompt next time.")
+        info("Set GEMINI_API_KEY as an environment variable instead.")
 
     con.print()
     return key

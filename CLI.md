@@ -38,13 +38,13 @@ Every command and flag in one place. `cz` is a short alias for `contextzip` — 
 | `contextzip pick [PATH…]` | Choose files in a full-screen terminal tree, with live token totals |
 | `contextzip include PATH…` | Package **only** these paths |
 | `contextzip exclude PATTERN…` | Package everything **except** these patterns |
-| `contextzip --prompt "task"` | Let Gemini pick only the files relevant to a task |
+| `contextzip --prompt "task"` | Package only the files a task needs |
 | `contextzip --git-changes` | Package only modified / added / untracked files |
 | `contextzip tokens [PATH…]` | Show where the tokens are, per folder and file, and whether it fits each model |
 | `contextzip --max-tokens 150k --trim` | Keep the ZIP within a token budget, leaving out the least important files |
 | `contextzip apply [ZIP]` | Write an AI-returned ZIP back into your project, safely (or `--pr`: as a GitHub pull request) |
 | `contextzip watch -- COMMAND` | Run a command and package debug context when an error appears |
-| `contextzip config …` | Gemini key, workspace location, visual include/exclude UI |
+| `contextzip config …` | Workspace location, the optional Gemini key, visual include/exclude UI |
 | `contextzip init` | Set a project up: see what would be packaged, save the defaults |
 | `contextzip doctor` | Check that everything contextzip needs works on this machine |
 | `contextzip completions [SHELL]` | Tab completion for bash, zsh, fish or PowerShell |
@@ -59,7 +59,7 @@ These flags work on the main command **and** on `include` and `exclude`. Flags g
 |---|---|---|
 | `--include PATH` | `-i` | Only include files under these paths (relative to the project root). Naming a path the rules exclude, like `.env`, brings it back. Repeatable. Same as `contextzip include`. |
 | `--exclude PATTERN` | `-e` | Extra exclusion patterns on top of the automatic rules (gitignore syntax). Repeatable. Same as `contextzip exclude`. |
-| `--prompt TEXT` | `-p` | Describe your task in plain language; Gemini selects only the relevant files. Needs a free Gemini API key (you're guided through setup on first use). |
+| `--prompt TEXT` | `-p` | Describe your task in plain language and package only the files it needs. Searches your files on this machine; no API key. See [Files for a task](#files-for-a-task). |
 | `--dry-run` | `-n` | Show what would be included without creating the ZIP. |
 | `--output FILE` | `-o` | Write the ZIP directly to `FILE`, bypassing the `.contextzip/` workspace. |
 | `--no-clipboard` | | Skip the clipboard step after creating the ZIP. |
@@ -146,6 +146,33 @@ Warnings (large or binary files, redacted values, trimmed files) appear as `!` l
 Colour follows the [`NO_COLOR`](https://no-color.org) convention.
 
 The token count (`46,210 tokens`) tells you whether the ZIP will fit before you upload it. It is counted with `o200k_base`, the tokenizer of OpenAI's current models, which ships with contextzip and works offline. Other vendors' tokenizers differ by some percent. If the tokenizer can't be loaded, the count falls back to an estimate from file sizes and is shown with `≈` (`≈ 46k tokens`). `--verbose` adds the files with the most tokens, and the report next to the ZIP breaks the count down by folder and by file. Counts are cached in `.contextzip/cache/`, so a second run only counts the files that changed.
+
+### Files for a task
+
+`contextzip --prompt "task"` applies the normal rules, then picks up to 10 of the remaining files (`ai.max_files` changes that) and packages only those, plus a `prompt.txt` describing the task.
+
+```
+$ cz --prompt "add a rate limit to the login page" --dry-run
+✓ Found 10 files  · for "add a rate limit to the login page"
+  · templates/emails/signal-rate-limited-body-text.html  matches: rate, limit
+  · templates/emails/signal-rate-limited-body-html.html  matches: rate, limit
+  · hc/lib/emails.py  matches: rate, limit, login
+  · hc/integrations/signal/views.py  matches: rate, limit, login, page
+  …
+```
+
+- **How it picks.** It looks for the task's words in every included file and in its path. Rare words, file names and definitions count more; tests, docs and data files count less unless the task is about them. A file you name in the task comes first.
+- **On your machine.** Nothing is sent, there is no index or cache, and secret files such as `.env` are only matched by path, never opened. Files over 1 MB and minified files are matched by path only too.
+- **It matches words, not meaning.** "sign in" doesn't find a file that only says `authenticate`, so use the words your code uses. If nothing matches, it says so and exits 1 (0 on a dry run).
+- **How well it works.** On 951 past commits from 8 open-source projects, with the commit message as the task, the first 8 files it picked included 76% of the files the commit changed. On 50 tasks worded to avoid the code's own words, that was 36%. The [benchmark](https://github.com/akadeepesh/contextzip/tree/main/tools/search_bench) has the method and its limits.
+
+**With a Gemini key.** If a Gemini API key is set, Gemini picks the files instead. It gets your prompt, the detected stack, and the paths and sizes of the files, never their contents. If it is rate limited, the search on your machine takes over; any other Gemini error stops the run. To always search on your machine, set this in `.contextzip/config.json`:
+
+```json
+{"ai": {"provider": "local"}}
+```
+
+The default, `"gemini"`, means Gemini if there's a key and the local search if not. `"ai": {"enabled": false}` turns `--prompt` off.
 
 ### Does it fit?
 
@@ -417,7 +444,7 @@ contextzip config [--reset-key] [--set-workspace LOCATION] [--reset-workspace]
 
 | Flag | Description |
 |---|---|
-| `--reset-key` | Clear the stored Gemini API key and run the setup prompt again. |
+| `--reset-key` | Clear the stored Gemini API key and ask for a new one. |
 | `--set-workspace LOCATION` | Set your personal default for where `.contextzip/` lives: `git-root`, `cwd`, or a path. |
 | `--reset-workspace` | Clear your personal workspace location override. |
 | `--show-key-path` | Print the path of the config file and exit. |
@@ -526,7 +553,7 @@ contextzip doctor --json       # {"checks": [{"name", "ok", "detail", "fix"}]}
 | Tokenizer | Whether exact token counts work, or only estimates. |
 | git | Whether git is installed; only `--git-changes` needs it. |
 | Project | The project root from here, its stacks, whether it has a config, and the size of `.contextzip/` and its snapshots. |
-| Gemini key | Whether one is set (it's never printed); only `--prompt` needs it. |
+| Gemini key | Whether one is set (it's never printed). Optional: `--prompt` works without one. |
 | Terminal | The output encoding, whether it's a terminal, its width, and `NO_COLOR`. |
 
 It ends with "✓ Everything looks fine." or "! N things to look at." and exits 0 either way; `--strict` exits 1 when anything needs a look. A check that fails to run says "could not check" instead of stopping the rest. `doctor` never changes anything, and only uses the network with `--online`.
@@ -673,7 +700,7 @@ Every object has `ok`, `command`, `version`, `warnings` (strings) and `log` (eac
 
 | Command | Fields |
 |---|---|
-| `contextzip`, `include`, `exclude` | `mode`, `dry_run`, `project` (`root`, `kind`), `remote` (with `--from`), `detection`, `files` (counts, `included_bytes`, `estimated_tokens`, `tokens`, `included_files`, warnings; `excluded_files` with `--verbose`), `ai` (with `--prompt`), `zip` (path, sizes, `estimated_tokens`, `tokens`, `snapshot`, `redacted`; `null` on a dry run), `fit`, `report`, `clipboard` |
+| `contextzip`, `include`, `exclude` | `mode`, `dry_run`, `project` (`root`, `kind`), `remote` (with `--from`), `detection`, `files` (counts, `included_bytes`, `estimated_tokens`, `tokens`, `included_files`, warnings; `excluded_files` with `--verbose`), `ai` (with `--prompt`: `prompt`, `selected`, `method` (`"local"` or `"gemini"`), and `matches`, the words found in each file, for a local search), `zip` (path, sizes, `estimated_tokens`, `tokens`, `snapshot`, `redacted`; `null` on a dry run), `fit`, `report`, `clipboard` |
 | `apply` (`"command": "apply-zip"`) | `project`, `plan` (`snapshot`, `remap`, `needs_decision`, `counts`, and `files`: each with `path`, `source`, `status`, `safe`, `reason`, `moved_from`, …), `result` (`written`, `skipped`, `removed`, `zip_kept`, `archived_to`; `null` when nothing was written), `report` |
 | `tokens` | `project`, `detection`, `tokens` (as below, with every folder at `--depth` and `--top` files), `fit` |
 | `snapshots` | `project`, `snapshots` (`id`, `token`, `label`, `mode`, `files`, `status`, `created`) |

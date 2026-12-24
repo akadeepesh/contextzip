@@ -175,7 +175,7 @@ cz pick                             # choose files in a tree, then Enter package
 cz include src/ app/                # only these folders
 cz exclude tests/ '*.snap'          # everything except these
 cz include src/ .env                # .env too, with its values redacted
-cz --prompt "fix the login redirect bug"    # let AI pick the relevant files
+cz --prompt "fix the login redirect bug"    # only the files this task needs
 cz github.com/user/repo             # a GitHub, GitLab or Bitbucket repo, without cloning it
 cz --here                           # only the folder you're in (monorepos)
 cz stacks                           # the languages and frameworks it recognises
@@ -289,13 +289,17 @@ pip install "contextzip[mcp]"      # Python 3.10+
 
 이제 에이전트가 프로젝트나 저장소를 묶고, 답변을 미리 보고 적용하고, 스냅샷을 나열하고, 풀 리퀘스트를 열 수 있습니다. 모든 도구는 [CLI.md](https://github.com/akadeepesh/contextzip/blob/main/CLI.md#contextzip-mcp)를 참고하세요.
 
-### AI가 파일을 고르게 하기
+### 작업에 필요한 파일 고르기
 
 ```bash
 cz --prompt "add rate limiting to the login endpoint"
 ```
 
-작업을 설명하면 [Gemini](https://ai.google.dev/)가 중요한 파일만 고릅니다. ZIP에는 작업을 설명하는 `prompt.txt`도 들어갑니다. 무료 Gemini API 키가 필요하며, 처음 사용할 때 contextzip이 안내합니다. 파일의 **경로와 크기**, 그리고 프롬프트만 전송되고 파일 내용은 절대 전송되지 않습니다. Gemini가 속도 제한에 걸리면 로컬 키워드 기반 선택기가 대신합니다.
+작업을 설명하면 contextzip이 그 단어를 파일에서 검색해 가장 잘 맞는 파일을 최대 10개까지 묶습니다. 검색은 내 컴퓨터에서 실행되며 API 키가 필요 없고 아무것도 전송하지 않습니다. ZIP에는 작업을 설명하는 `prompt.txt`도 들어가고, `--dry-run`을 쓰면 어떤 파일이 왜 선택되는지 볼 수 있습니다.
+
+의미가 아니라 단어를 비교하므로 코드에서 쓰는 단어를 사용하세요. "rate limit the login view"가 "stop people guessing passwords"보다 잘 작동합니다.
+
+Gemini API 키를 설정했다면 [Gemini](https://ai.google.dev/)가 대신 파일을 고릅니다. 파일의 **경로와 크기**, 프롬프트, 감지된 스택만 전송되고 파일 내용은 절대 전송되지 않습니다. 항상 내 컴퓨터에서 검색하려면 `"ai"` 안에 `"provider": "local"`을 설정하세요.
 
 ### 직접 파일 고르기
 
@@ -346,7 +350,7 @@ contextzip이 명령을 실행하고 출력을 지켜봅니다. 스택 트레이
 | `cz include PATH…` | 이 경로**만** 묶음 |
 | `cz exclude PATTERN…` | 이 패턴을 **제외한** 모든 것을 묶음 |
 | `cz --git-changes` | 수정·스테이징·추적되지 않은 파일만 묶음 |
-| `cz --prompt "task"` | 작업에 관련된 파일만 Gemini가 고르게 함 |
+| `cz --prompt "task"` | 작업에 필요한 파일만 묶기 |
 | `cz tokens [PATH…]` | 토큰이 어디에 쓰이는지, Claude·ChatGPT·Gemini에 들어가는지 표시 |
 | `cz github.com/user/repo` | GitHub·GitLab·Bitbucket 저장소를 클론 없이 묶음 |
 | `cz apply [ZIP]` | AI가 돌려준 ZIP을 프로젝트에 안전하게 씀 |
@@ -357,7 +361,7 @@ contextzip이 명령을 실행하고 출력을 지켜봅니다. 스택 트레이
 | `cz doctor` | 이 컴퓨터에서 모든 것이 동작하는지 점검 |
 | `cz completions --install` | bash, zsh, fish, PowerShell 탭 자동 완성 |
 | `cz watch -- COMMAND` | 명령을 실행하고 오류가 나면 디버그 컨텍스트를 묶음 |
-| `cz config …` | Gemini 키, 워크스페이스 위치, 시각적 설정 UI |
+| `cz config …` | 워크스페이스 위치, 선택 사항인 Gemini 키, 시각적 설정 UI |
 | `cz mcp` | AI 에이전트용 MCP 서버 실행 |
 | `cz update` | 최신 릴리스로 업데이트 |
 | `cz setup-path` | pip가 `cz`를 PATH에 넣지 않았을 때 해결 |
@@ -371,7 +375,7 @@ contextzip이 명령을 실행하고 출력을 지켜봅니다. 스택 트레이
 |---|---|---|
 | `--include PATH` | `-i` | 이 경로 아래 파일만 포함. 제외된 경로(예: `.env`)를 지정하면 다시 포함됨. 반복 가능. |
 | `--exclude PATTERN` | `-e` | 추가 제외 패턴(gitignore 문법). 반복 가능. |
-| `--prompt TEXT` | `-p` | 이 작업과 관련된 파일을 Gemini가 고르게 함. |
+| `--prompt TEXT` | `-p` | 이 작업에 필요한 파일만 묶기. |
 | `--git-changes` | | git이 변경됐다고 보고한 파일만 포함. |
 | `--dry-run` | `-n` | ZIP을 만들지 않고 무엇이 포함될지 표시. |
 | `--output FILE` | `-o` | ZIP을 정확히 이 경로에 씀. |
@@ -402,7 +406,8 @@ contextzip이 명령을 실행하고 출력을 지켜봅니다. 스택 트레이
   "workspace_location": "git-root",            // "git-root" | "cwd" | "/some/path"
   "ai": {
     "enabled": true,
-    "max_files": 10,                           // cap on files the AI may select
+    "provider": "local",                       // never ask Gemini, even if you have a key
+    "max_files": 10,                           // the most files --prompt may pick
     "prompt_template": "We use pytest, not unittest."  // prepended to every prompt.txt
   },
   "limits": {
@@ -493,7 +498,7 @@ pkg = create_zip(get_files(repo.project_dir), output=repo.zip_path)
 ## 개인정보와 보안
 
 - **기본적으로 로컬.** 패킹, `apply`, `watch`, 설정 UI는 네트워크 요청을 하지 않습니다.
-- **네트워크 사용은 선택 사항이며 세 기능으로 한정됩니다:** `--prompt`는 파일 경로, 크기, 프롬프트를 Gemini API로 보내며 파일 내용은 보내지 않습니다. 원격 저장소 패킹은 해당 호스트에서 내려받고, `apply --pr`은 GitHub에 풀 리퀘스트를 엽니다. `cz update`는 PyPI에 최신 버전 번호를 묻습니다.
+- **네트워크 사용은 선택 사항입니다.** 다음 경우에만 사용합니다: Gemini 키가 있을 때의 `--prompt`(파일 경로, 크기, 프롬프트, 감지된 스택을 보내며 파일 내용은 보내지 않음), 원격 저장소 패킹(해당 호스트에서 내려받음), `apply --pr`(변경된 파일을 GitHub에 푸시하고 풀 리퀘스트를 엶), `cz update`와 `cz doctor --online`(PyPI에 최신 버전 번호를 물음).
 - **텔레메트리 없음.** 아무것도 수집하거나 전송하지 않습니다.
 - **비밀 정보는 제외되거나 가려집니다.** [비밀 정보](#비밀-정보)를 참고하세요.
 

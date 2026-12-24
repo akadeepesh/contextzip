@@ -166,3 +166,8 @@ export function snapshotFromGuide(text: string): string | undefined {
   const match = /^\s*snapshot:\s*`?(\d+-[a-z0-9]+)`?\s*$/im.exec(text);
   return match ? match[1].toLowerCase() : undefined;
 }
+
+/** Before 0.9.2, --prompt stopped with this error when no Gemini key was set. */
+export function needsGeminiKey(error: string): boolean {
+  return /^no gemini api key set/i.test(error);
+}

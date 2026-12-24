@@ -6,6 +6,7 @@ import {
   fitSummary,
   formatTokens,
   humanSize,
+  needsGeminiKey,
   packageSummary,
   planCounts,
   riskyFiles,
@@ -96,4 +97,10 @@ test("snapshotFromGuide reads the label CONTEXTZIP.md carries", () => {
   assert.equal(snapshotFromGuide("# CONTEXTZIP.md\n\nSnapshot: 14-k3f9a2\n"), "14-k3f9a2");
   assert.equal(snapshotFromGuide("snapshot: `7-ABC123`"), "7-abc123");
   assert.equal(snapshotFromGuide("no snapshot here"), undefined);
+});
+
+test("only an older CLI's missing-key error offers key setup", () => {
+  assert.equal(needsGeminiKey("No Gemini API key set."), true);
+  assert.equal(needsGeminiKey("Gemini error: Invalid request — check your API key format."), false);
+  assert.equal(needsGeminiKey("No files match this task."), false);
 });

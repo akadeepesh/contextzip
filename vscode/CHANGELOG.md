@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **Package Files for a Task…** works without a Gemini API key. contextzip searches your files for the task's words on your machine. With a Gemini key set, Gemini still picks the files. Needs contextzip 0.9.2.
+
 ## [0.1.3] — 2026-11-17
 
 - New description: made for free ChatGPT, Claude and Gemini plans, no paid plan or coding agent needed.

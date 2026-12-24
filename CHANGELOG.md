@@ -9,6 +9,29 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **`cz --prompt "task"` works without an API key.** It searches your files
+  on your machine for the task's words and packages the ones that fit best.
+  Nothing is sent, and there is no index or new dependency. The output and
+  the report show which words each file matched.
+- `"ai": {"provider": "local"}` in `.contextzip/config.json` always uses the
+  local search, even with a Gemini key. It is also in `contextzip config --ui`.
+- `--json` with `--prompt`: `ai.method` (`"local"` or `"gemini"`) and
+  `ai.matches`. A dry run now has the `ai` object too.
+
+### Changed
+- `--prompt` with a Gemini key still uses Gemini. When Gemini is rate limited,
+  the new search takes over instead of the old one, which only looked at file
+  names. On 951 past commits from 8 open-source projects, the first 8 files
+  included 76% of the changed files, up from 38% for the old one. Method and
+  limits are in `tools/search_bench/README.md`.
+- `--prompt` no longer asks for a Gemini key on first use.
+
+### Fixed
+- With `--prompt`, the warnings about large and binary files count only the
+  picked files.
+- `SECURITY.md` and the README list every feature that uses the network.
+
 ## [0.9.1] — 2026-11-17
 
 ### Changed

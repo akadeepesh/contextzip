@@ -172,7 +172,7 @@ cz pick                             # choose files in a tree, then Enter package
 cz include src/ app/                # only these folders
 cz exclude tests/ '*.snap'          # everything except these
 cz include src/ .env                # .env too, with its values redacted
-cz --prompt "fix the login redirect bug"    # let AI pick the relevant files
+cz --prompt "fix the login redirect bug"    # only the files this task needs
 cz github.com/user/repo             # a GitHub, GitLab or Bitbucket repo, without cloning it
 cz --here                           # only the folder you're in (monorepos)
 cz stacks                           # the languages and frameworks it recognises
@@ -286,13 +286,17 @@ pip install "contextzip[mcp]"      # Python 3.10+
 
 An agent can then package a project or a repository, preview and apply a reply, list snapshots and open a pull request. See [CLI.md](https://github.com/akadeepesh/contextzip/blob/main/CLI.md#contextzip-mcp) for every tool.
 
-### Let AI pick the files
+### Pick the files for a task
 
 ```bash
 cz --prompt "add rate limiting to the login endpoint"
 ```
 
-Describe the task and [Gemini](https://ai.google.dev/) picks only the files that matter; the ZIP also gets a `prompt.txt` describing the task. It needs a free Gemini API key, which contextzip walks you through the first time. Only file **paths and sizes** plus your prompt are sent, never file contents. If Gemini is rate-limited, a local keyword-based selector takes over.
+Describe the task and contextzip searches your files for its words, then packs the ones that fit best, up to 10. The search runs on your machine, needs no API key and sends nothing. The ZIP also gets a `prompt.txt` describing the task, and `--dry-run` shows which files it would pick and why.
+
+It matches words, not meaning, so use the words your code uses: "rate limit the login view" works better than "stop people guessing passwords".
+
+If you have a Gemini API key set, [Gemini](https://ai.google.dev/) picks the files instead. It gets the file **paths and sizes**, your prompt and the detected stack, never file contents. Set `"provider": "local"` under `"ai"` to always search on your machine.
 
 ### Choose files by hand
 
@@ -343,7 +347,7 @@ contextzip runs your command and watches its output. When a stack trace appears 
 | `cz include PATH…` | Package **only** these paths |
 | `cz exclude PATTERN…` | Package everything **except** these patterns |
 | `cz --git-changes` | Package only modified, staged and untracked files |
-| `cz --prompt "task"` | Let Gemini pick only the files relevant to a task |
+| `cz --prompt "task"` | Package only the files a task needs |
 | `cz tokens [PATH…]` | Show where the tokens are, and whether they fit Claude, ChatGPT and Gemini |
 | `cz github.com/user/repo` | Package a GitHub, GitLab or Bitbucket repository without cloning it |
 | `cz apply [ZIP]` | Write an AI-returned ZIP back into your project, safely |
@@ -354,7 +358,7 @@ contextzip runs your command and watches its output. When a stack trace appears 
 | `cz doctor` | Check that everything works on this machine |
 | `cz completions --install` | Tab completion for bash, zsh, fish or PowerShell |
 | `cz watch -- COMMAND` | Run a command and package debug context when an error appears |
-| `cz config …` | Gemini key, workspace location and the visual config UI |
+| `cz config …` | Workspace location, the optional Gemini key and the visual config UI |
 | `cz mcp` | Run the MCP server for AI agents |
 | `cz update` | Update to the latest release |
 | `cz setup-path` | Put `cz` on your PATH when pip didn't |
@@ -368,7 +372,7 @@ contextzip runs your command and watches its output. When a stack trace appears 
 |---|---|---|
 | `--include PATH` | `-i` | Only include files under these paths. Naming an excluded path (like `.env`) brings it back. Repeatable. |
 | `--exclude PATTERN` | `-e` | Extra exclusion patterns (gitignore syntax). Repeatable. |
-| `--prompt TEXT` | `-p` | Let Gemini select files relevant to this task. |
+| `--prompt TEXT` | `-p` | Package only the files this task needs. |
 | `--git-changes` | | Only include files git reports as changed. |
 | `--dry-run` | `-n` | Show what would be included without creating the ZIP. |
 | `--output FILE` | `-o` | Write the ZIP to this exact path. |
@@ -399,7 +403,8 @@ Both config files are optional. Per-project settings live in `.contextzip/config
   "workspace_location": "git-root",            // "git-root" | "cwd" | "/some/path"
   "ai": {
     "enabled": true,
-    "max_files": 10,                           // cap on files the AI may select
+    "provider": "local",                       // never ask Gemini, even if you have a key
+    "max_files": 10,                           // the most files --prompt may pick
     "prompt_template": "We use pytest, not unittest."  // prepended to every prompt.txt
   },
   "limits": {
@@ -490,7 +495,7 @@ All exceptions inherit from `ContextzipError`. Full signatures are in the [API r
 ## Privacy & security
 
 - **Local by default.** Packaging, `apply`, `watch` and the config UI never make network requests.
-- **Network use is opt-in and limited to three features:** `--prompt` sends file paths, sizes and your prompt to the Gemini API, never file contents. Packaging a remote repo downloads it from that host, and `apply --pr` opens a pull request on GitHub. `cz update` asks PyPI for the latest version number.
+- **Network use is opt-in.** Only these use it: `--prompt` when you have a Gemini key (sends file paths, sizes, your prompt and the detected stack, never file contents), packaging a remote repo (downloads it from its host), `apply --pr` (pushes the changed files to GitHub and opens a pull request), and `cz update` or `cz doctor --online` (ask PyPI for the latest version number).
 - **No telemetry.** Nothing is collected or phoned home.
 - **Secrets are excluded or redacted.** See [Secrets](#secrets).
 

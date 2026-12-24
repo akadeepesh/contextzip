@@ -161,6 +161,12 @@ def smoke_test(exe: Path, expected_version: str) -> None:
         data = json.loads(run("apply-zip", str(reply), "--json", "--safe-only", cwd=project).stdout)
         if data["result"]["written"] != ["src/index.js"]:
             sys.exit(f"smoke test failed: unexpected apply result {json.dumps(data)[:2000]}")
+
+        # "local", so a Gemini key on this machine is never used.
+        (project / ".contextzip" / "config.json").write_text('{"ai": {"provider": "local"}}', encoding="utf-8")
+        data = json.loads(run("--prompt", "change what the module exports", "--json", "--no-clipboard", cwd=project).stdout)
+        if data["ai"]["method"] != "local" or data["ai"]["selected"] != ["src/index.js"]:
+            sys.exit(f"smoke test failed: unexpected --prompt result {json.dumps(data)[:2000]}")
     print(f"smoke test passed: {exe}")
 
 

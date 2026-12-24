@@ -97,10 +97,10 @@ def onboard_api_key(*, con: Console = console) -> str | None:
     try:
         save_api_key(key)
         ok("Key saved", str(config_path()))
-        info("You won't be asked again. Run contextzip config --reset-key to change it.")
+        info("To change it: contextzip config --reset-key")
     except OSError as exc:
         warn(f"Could not save key to disk ({exc})")
-        info("Set GEMINI_API_KEY as an environment variable to avoid this prompt next time.")
+        info("Set GEMINI_API_KEY as an environment variable instead.")
 
     con.print()
     return key

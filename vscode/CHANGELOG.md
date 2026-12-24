@@ -1,8 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.4] — 2026-12-25
 
-- **Package Files for a Task…** works without a Gemini API key. contextzip searches your files for the task's words on your machine. With a Gemini key set, Gemini still picks the files. Needs contextzip 0.9.2.
+- **Package Files for a Task…** works without a Gemini API key. contextzip searches your files for the task's words on your machine. With a Gemini key set, Gemini still picks the files.
+- Bundles the contextzip 0.9.2 CLI (was 0.9.1).
 
 ## [0.1.3] — 2026-11-17
 

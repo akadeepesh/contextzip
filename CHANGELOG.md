@@ -9,6 +9,8 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-25
+
 ### Added
 - **`cz --prompt "task"` works without an API key.** It searches your files
   on your machine for the task's words and packages the ones that fit best.
@@ -31,6 +33,16 @@ This project uses [Semantic Versioning](https://semver.org/).
 - With `--prompt`, the warnings about large and binary files count only the
   picked files.
 - `SECURITY.md` and the README list every feature that uses the network.
+
+### Security
+- `contextzip config` shows only the last 4 characters of a saved Gemini key;
+  it used to show the first 8 too. Thanks to @staccFoxx (#29).
+- Cleaning up after `apply` only ever deletes contextzip's own folder inside
+  the system temp folder. Thanks to @staccFoxx (#29).
+
+### Docs
+- The README is available in Chinese, Japanese, Korean, Spanish, Portuguese
+  and Russian.
 
 ## [0.9.1] — 2026-11-17
 

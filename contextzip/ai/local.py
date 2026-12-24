@@ -106,6 +106,7 @@ _DEFINITION = re.compile(
     rb"\b(?:def|class|func|function|fn|interface|struct|enum|trait|type|module|const|protocol|object)\s+(?:\([^)\n]*\)\s*)?([A-Za-z_]\w*)"
 )
 
+
 @dataclass(frozen=True)
 class Match:
     path: str

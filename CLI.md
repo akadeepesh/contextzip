@@ -162,7 +162,7 @@ $ cz --prompt "add a rate limit to the login page" --dry-run
 ```
 
 - **How it picks.** It looks for the task's words in every included file and in its path. Rare words, file names and definitions count more; tests, docs and data files count less unless the task is about them. A file you name in the task comes first.
-- **On your machine.** Nothing is sent, there is no index or cache, and secret files such as `.env` are only matched by path, never opened.
+- **On your machine.** Nothing is sent, there is no index or cache, and secret files such as `.env` are only matched by path, never opened. Files over 1 MB and minified files are matched by path only too.
 - **It matches words, not meaning.** "sign in" doesn't find a file that only says `authenticate`, so use the words your code uses. If nothing matches, it says so and exits 1 (0 on a dry run).
 - **How well it works.** On 951 past commits from 8 open-source projects, with the commit message as the task, the first 8 files it picked included 76% of the files the commit changed. On 50 tasks worded to avoid the code's own words, that was 36%. The [benchmark](https://github.com/akadeepesh/contextzip/tree/main/tools/search_bench) has the method and its limits.
 

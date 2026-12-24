@@ -59,11 +59,54 @@ measured.
   indexing every word. Measuring file length in bytes instead of words cost
   0.3 points on the `report` repositories.
 
+## Embeddings: tried, not shipped
+
+Keyword search can't link "sign in" to `authenticate`. Embeddings can. The rule
+was set before the test: ship them only if they add at least 5 points of R@8
+on the `report` repositories. They added 4.0.
+
+```bash
+python tools/search_bench/embed.py vectors --work DIR --group report   # needs DIR/models, see below
+python tools/search_bench/embed.py score --work DIR --group report
+```
+
+The model is [potion-code-16M-v2](https://huggingface.co/minishlab/potion-code-16M-v2)
+(MIT, 34 MB): a table of word vectors, averaged. Files are cut at functions and
+classes, at most 25 lines each, with the path on top. A file scores as its best
+chunk. "Combined" adds that to the keyword score. The chunk size and weights
+were chosen on the `tune` repositories, and the `report` repositories were run
+once.
+
+| 8 `report` repositories | Prompts | Keyword R@8 | Embeddings alone | Combined | Combined minus keyword (95% interval) |
+|---|--:|--:|--:|--:|--:|
+| Commit subjects | 951 | 76.3% | 69.6% | 80.3% | +4.0 (+2.4 to +5.6) |
+| Hand-written, avoiding the code's words | 50 | 36.2% | 67.2% | 54.2% | +18.0 (+8.0 to +29.0) |
+
+`prompts.json` has the hand-written prompts: 80 in all, 30 of them for the
+`tune` repositories. They were written before any embedding result was seen, but
+by the same author as the search, and to be hard for keywords. They show where
+keyword search fails, not how often that happens.
+
+- Speed was fine without an index: 0.2 s more per run on Flask (220 files) and
+  about 2 s on Django (5,328 files).
+- It would need numpy and a 34 MB download, and the standalone binaries would
+  have to bundle numpy.
+- all-MiniLM-L6-v2 (Apache-2.0, 23 MB, int8) was slower and no better on
+  commits. Embedding all of Django would take about 10 minutes on 6 threads, so
+  it only re-scored the best chunks of a shortlist. On the `tune` repositories
+  (118 commits) its best setting added 3.5 points, against 7.3 for potion on the
+  same commits. On the 30 hand-written prompts it did better: +30.0 against
+  +23.3. It wasn't run on `report`.
+- Larger models and Ollama weren't tested.
+- potion was trained on public code, which may include some of these
+  repositories. That could flatter it.
+
 ## What this doesn't show
 
 - Commit subjects are written after the change, by people who know the code.
   They share more words with it than a real prompt does, so real use will
-  score lower.
+  score lower. On 50 hand-written prompts that avoid the code's words, R@8 falls
+  to 36%.
 - Right answers are never tests or docs, so ranking those lower helps the
   score by design. With only source files as candidates, R@8 is 44% for
   `names` and 79% for `local`.

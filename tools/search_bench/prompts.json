@@ -1,0 +1,110 @@
+{
+  "pallets/flask": [
+    ["visitors are forgotten between visits even though they ticked remember me", ["src/flask/sessions.py"]],
+    ["split a big web app into reusable groups of pages", ["src/flask/blueprints.py", "src/flask/sansio/blueprints.py"]],
+    ["the terminal command that starts the development server ignores the port I typed", ["src/flask/cli.py"]],
+    ["dates and decimals come out wrong in the data we send to the browser", ["src/flask/json/provider.py"]],
+    ["read secrets and options from an environment-specific file at startup", ["src/flask/config.py"]]
+  ],
+  "akadeepesh/contextzip": [
+    ["hide passwords before sending anything to the assistant", ["contextzip/redact.py"]],
+    ["pasting into the chat box attaches nothing on a Mac", ["contextzip/clipboard.py"]],
+    ["estimate whether the archive is too long for the chatbot", ["contextzip/tokens.py", "contextzip/models.py"]],
+    ["combine my edits with what the assistant sent back when both touched the same lines", ["contextzip/merge3.py", "contextzip/applier.py"]],
+    ["recognise which framework a folder is built with", ["contextzip/detector.py", "contextzip/stacks.py"]]
+  ],
+  "miniflux/v2": [
+    ["strip dangerous markup out of articles before showing them", ["internal/reader/sanitizer/sanitizer.go"]],
+    ["estimate how many minutes an article takes", ["internal/reader/readingtime/readingtime.go", "internal/reader/processor/reading_time.go"]],
+    ["let people sign in with a fingerprint or hardware key", ["internal/storage/webauthn.go", "internal/model/webauthn.go"]],
+    ["remove tracking junk from links", ["internal/reader/urlcleaner/urlcleaner.go"]],
+    ["the little website logo next to each source is missing", ["internal/reader/icon/finder.go", "internal/reader/icon/checker.go"]]
+  ],
+  "honojs/hono": [
+    ["reject uploads that are too big", ["src/middleware/body-limit/index.ts"]],
+    ["let a web page on another domain call our backend", ["src/middleware/cors/index.ts"]],
+    ["give up when the server takes too long to answer", ["src/middleware/timeout/index.ts"]],
+    ["only allow traffic from the office network", ["src/middleware/ip-restriction/index.ts"]],
+    ["pick the visitor's preferred locale automatically", ["src/middleware/language/language.ts"]]
+  ],
+  "lobsters/lobsters": [
+    ["people can upvote the same post twice", ["app/models/vote.rb"]],
+    ["someone forgot their credentials and never received the recovery mail", ["app/mailers/password_reset_mailer.rb", "app/controllers/login_controller.rb"]],
+    ["block sign-ups that use throwaway mail providers", ["app/jobs/fetch_email_blocklist_job.rb", "app/models/concerns/email_blocklist_validation.rb"]],
+    ["bookmark a link to read later", ["app/models/saved_story.rb", "app/controllers/saved_stories_controller.rb"]],
+    ["let newcomers ask an existing member to let them in", ["app/models/invitation_request.rb", "app/controllers/invitations_controller.rb"]]
+  ],
+  "fastify/fastify": [
+    ["what happens when no page exists at that address", ["lib/four-oh-four.js"]],
+    ["parse form uploads in a custom format", ["lib/content-type-parser.js"]],
+    ["incoming data with missing fields should be refused", ["lib/validation.js"]],
+    ["run my own code before and after every call", ["lib/hooks.js"]],
+    ["give each call a unique number for tracing", ["lib/req-id-gen-factory.js"]]
+  ],
+  "django/django": [
+    ["check that people pick a strong enough passphrase", ["django/contrib/auth/password_validation.py"]],
+    ["stop other sites from embedding our pages in a frame", ["django/middleware/clickjacking.py"]],
+    ["show how long ago something was posted, like 3 hours ago", ["django/utils/timesince.py", "django/contrib/humanize/templatetags/humanize.py"]],
+    ["split a long list of results into numbered chunks", ["django/core/paginator.py"]],
+    ["protect forms against forged submissions from other websites", ["django/middleware/csrf.py"]],
+    ["removing a parent row should also remove its children", ["django/db/models/deletion.py"]],
+    ["shrink responses before sending them over the wire", ["django/middleware/gzip.py"]],
+    ["restart the dev server when I save a source file", ["django/utils/autoreload.py"]]
+  ],
+  "healthchecks/healthchecks": [
+    ["warn customers before their dormant profile is erased", ["hc/accounts/management/commands/sendinactivitynotices.py", "hc/accounts/management/commands/senddeletionscheduled.py"]],
+    ["draw the little status image people embed in their readme", ["hc/lib/badges.py"]],
+    ["text message is not delivered when a job goes down", ["hc/integrations/sms/transport.py"]],
+    ["the process that notices overdue jobs and tells people", ["hc/api/management/commands/sendalerts.py"]],
+    ["let someone sign in with a hardware key", ["hc/lib/webauthn.py", "hc/accounts/views.py"]],
+    ["accept a heartbeat that arrives as mail", ["hc/api/management/commands/smtpd.py"]]
+  ],
+  "umami-software/umami": [
+    ["ignore visits from crawlers", ["src/app/api/send/route.ts"]],
+    ["work out which country a visitor is in", ["src/lib/detect.ts"]],
+    ["who is allowed to edit or remove a site", ["src/permissions/website.ts"]],
+    ["scramble credentials before storing them", ["src/lib/password.ts"]],
+    ["how many people came back the following week", ["src/queries/sql/retention/getRetention.ts"]],
+    ["show who is on the site right now", ["src/app/api/realtime/[websiteId]/route.ts", "src/queries/sql/getRealtimeData.ts"]]
+  ],
+  "BurntSushi/ripgrep": [
+    ["look inside compressed archives", ["crates/cli/src/decompress.rs"]],
+    ["make file names clickable in the terminal", ["crates/printer/src/hyperlink/mod.rs"]],
+    ["skip folders the repository says to leave out", ["crates/ignore/src/gitignore.rs", "crates/ignore/src/dir.rs"]],
+    ["traverse directories using several threads", ["crates/ignore/src/walk.rs"]],
+    ["swap matched text with something else in the output", ["crates/matcher/src/interpolate.rs", "crates/printer/src/util.rs"]],
+    ["which extensions belong to each programming language", ["crates/ignore/src/default_types.rs"]]
+  ],
+  "google/gson": [
+    ["leave out some properties when converting an object to text", ["gson/src/main/java/com/google/gson/internal/Excluder.java", "gson/src/main/java/com/google/gson/ExclusionStrategy.java"]],
+    ["use underscores instead of camel case for property keys", ["gson/src/main/java/com/google/gson/FieldNamingPolicy.java"]],
+    ["pretty print with tabs", ["gson/src/main/java/com/google/gson/FormattingStyle.java"]],
+    ["build an object when its class cannot be made without arguments", ["gson/src/main/java/com/google/gson/internal/UnsafeAllocator.java", "gson/src/main/java/com/google/gson/InstanceCreator.java"]],
+    ["parse timestamps with a zone offset", ["gson/src/main/java/com/google/gson/internal/bind/util/ISO8601Utils.java"]],
+    ["keep insertion order of keys in a dictionary", ["gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java"]]
+  ],
+  "caddyserver/caddy": [
+    ["choose which backend gets the next visitor", ["modules/caddyhttp/reverseproxy/selectionpolicies.go"]],
+    ["stop sending traffic to a backend that is down", ["modules/caddyhttp/reverseproxy/healthchecks.go"]],
+    ["show a folder listing in the browser", ["modules/caddyhttp/fileserver/browse.go"]],
+    ["ask visitors for a username and passphrase", ["modules/caddyhttp/caddyauth/basicauth.go"]],
+    ["send plain visitors to the secure version of the site automatically", ["modules/caddyhttp/autohttps.go"]],
+    ["squash responses to save bandwidth", ["modules/caddyhttp/encode/encode.go"]]
+  ],
+  "laravel/framework": [
+    ["throttle people who try too many times", ["src/Illuminate/Cache/RateLimiter.php"]],
+    ["run a task every night at midnight", ["src/Illuminate/Console/Scheduling/ManagesFrequencies.php"]],
+    ["background work keeps retrying forever after it crashes", ["src/Illuminate/Queue/Worker.php"]],
+    ["keep someone signed in after closing the browser", ["src/Illuminate/Auth/SessionGuard.php", "src/Illuminate/Auth/Recaller.php"]],
+    ["scramble a value so only our server can read it", ["src/Illuminate/Encryption/Encrypter.php"]],
+    ["send someone a link to choose a new secret after forgetting theirs", ["src/Illuminate/Auth/Passwords/PasswordBroker.php"]]
+  ],
+  "jekyll/jekyll": [
+    ["refresh the browser when I edit a page", ["lib/jekyll/commands/serve/live_reload_reactor.rb"]],
+    ["only rebuild what changed since last time", ["lib/jekyll/regenerator.rb"]],
+    ["suggest similar articles at the bottom", ["lib/jekyll/related_posts.rb"]],
+    ["colour code snippets", ["lib/jekyll/tags/highlight.rb"]],
+    ["short preview of an article for the home page", ["lib/jekyll/excerpt.rb"]],
+    ["delete leftover output from earlier builds", ["lib/jekyll/cleaner.rb"]]
+  ]
+}

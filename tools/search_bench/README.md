@@ -101,6 +101,17 @@ keyword search fails, not how often that happens.
 - potion was trained on public code, which may include some of these
   repositories. That could flatter it.
 
+## Issue titles: the test for searching by meaning
+
+Commit subjects are written after the fix, by people who know the code. Issue
+titles are written before it, mostly by users. `issues.json` pairs the titles
+of closed issues with the source files their fix changed: 579 on 8 `fresh`
+repositories nothing here was ever run on, and 285 on 5 `tune` repositories
+for choosing settings.
+
+The rule, set before the first run on `fresh`: searching by meaning ships, as
+an opt-in, only if it adds at least 5 points of R@8 there over keyword search.
+
 ## What this doesn't show
 
 - Commit subjects are written after the change, by people who know the code.

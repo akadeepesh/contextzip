@@ -18,6 +18,8 @@ export async function run(): Promise<void> {
     "contextzip.packageSelection",
     "contextzip.packageChanges",
     "contextzip.packageForTask",
+    "contextzip.smartSearchOn",
+    "contextzip.smartSearchOff",
     "contextzip.packageGitHub",
     "contextzip.applyZip",
   ]) {

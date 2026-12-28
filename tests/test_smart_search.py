@@ -172,6 +172,18 @@ class SetupTests(SmartProject):
         self.assertEqual([p.name for p in self.model.parent.iterdir()], [self.model.name])
         self.assertIn("already on", self.config("--smart-search").output)  # no network here
 
+    def test_json(self):
+        off = json.loads(self.config("--no-smart-search", "--json").stdout)
+        self.assertEqual((off["ok"], off["smart_search"]), (True, False))
+        with self.serve(self.contents, status=503):
+            result = self.config("--smart-search", "--json")
+        failed = json.loads(result.stdout)
+        self.assertEqual((result.exit_code, failed["ok"]), (1, False))
+        self.assertIn("503", failed["error"])
+        with self.serve(self.contents):
+            self.assertTrue(json.loads(self.config("--smart-search", "--json").stdout)["smart_search"])
+        self.assertEqual(self.config("--json").exit_code, 2)
+
     def test_the_request_says_nothing_about_the_user(self):
         model_store.remove()
         with self.serve(self.contents):

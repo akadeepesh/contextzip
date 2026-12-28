@@ -458,7 +458,7 @@ contextzip config [--smart-search | --no-smart-search]
 
 | Flag | Description |
 |---|---|
-| `--smart-search`, `--no-smart-search` | Let `--prompt` find files by meaning too. Downloads a 32 MB model once; `--no-smart-search` deletes it. See [Files for a task](#files-for-a-task). |
+| `--smart-search`, `--no-smart-search` | Let `--prompt` find files by meaning too. Downloads a 32 MB model once; `--no-smart-search` deletes it. See [Files for a task](#files-for-a-task). Add `--json` for one JSON object. |
 | `--reset-key` | Clear the stored Gemini API key and ask for a new one. |
 | `--set-workspace LOCATION` | Set your personal default for where `.contextzip/` lives: `git-root`, `cwd`, or a path. |
 | `--reset-workspace` | Clear your personal workspace location override. |
@@ -705,7 +705,7 @@ If contextzip itself crashes, it says so in three lines instead of a traceback, 
 
 ## JSON output
 
-Add `--json` to `contextzip`, `include`, `exclude`, `apply`, `snapshots` or `stacks` and contextzip prints exactly one JSON object on stdout instead of terminal output, for editors, scripts and CI. It never prompts, and the exit code matches `ok`: 0 when it's `true`, non-zero when it's `false`.
+Add `--json` to `contextzip`, `include`, `exclude`, `apply`, `snapshots`, `stacks` or `config --smart-search` and contextzip prints exactly one JSON object on stdout instead of terminal output, for editors, scripts and CI. It never prompts, and the exit code matches `ok`: 0 when it's `true`, non-zero when it's `false`.
 
 ```bash
 contextzip --json --no-clipboard

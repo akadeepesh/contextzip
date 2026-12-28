@@ -1758,7 +1758,9 @@ def cmd_watch(command: tuple[str, ...]) -> None:
     default=None,
     help="Let --prompt find files by meaning too, on this machine. Downloads a 32 MB model once; --no-smart-search deletes it.",
 )
+@click.option("--json", "json_output", is_flag=True, default=False, help="With --smart-search or --no-smart-search: print one JSON object.")
 def cmd_config(
+    json_output: bool,
     smart_search: bool | None,
     reset_key: bool,
     set_workspace: str | None,
@@ -1791,6 +1793,9 @@ def cmd_config(
     Project config (if present) takes priority over this personal setting —
     see the README for the full precedence order.
     """
+    if json_output and smart_search is None:
+        raise click.UsageError("--json works with --smart-search and --no-smart-search only.")
+
     if launch_ui:
         from contextzip.detector import detect as _detect
         from contextzip.webui.server import launch_config_ui
@@ -1808,9 +1813,11 @@ def cmd_config(
         return
 
     if smart_search is not None:
-        console.print()
-        _cli_ai.set_smart_search(smart_search)
-        console.print()
+        with _json_session("config", json_output):
+            console.print()
+            _cli_ai.set_smart_search(smart_search)
+            jsonout.put("smart_search", smart_search)
+            console.print()
         return
 
     if set_workspace is not None or reset_workspace:

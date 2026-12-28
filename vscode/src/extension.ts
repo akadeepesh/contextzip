@@ -48,6 +48,8 @@ export function activate(context: vscode.ExtensionContext): ContextzipApi {
   register("contextzip.packageSelection", (uri?: vscode.Uri, uris?: vscode.Uri[]) => packageSelection(uri, uris));
   register("contextzip.packageChanges", () => packageProject(["--git-changes"], "Packaging your changes"));
   register("contextzip.packageForTask", packageForTask);
+  register("contextzip.smartSearchOn", smartSearchOn);
+  register("contextzip.smartSearchOff", smartSearchOff);
   register("contextzip.packageGitHub", packageGitHub);
   register("contextzip.applyZip", (uri?: vscode.Uri) => applyZipCommand(uri));
   register("contextzip.clearPlan", () => planView.clear());
@@ -285,6 +287,31 @@ async function packageForTask(): Promise<void> {
   });
   if (!task?.trim()) return;
   return packageProject(["--prompt", task.trim()], "Picking the files for your task", folder);
+}
+
+async function smartSearchOn(): Promise<void> {
+  const choice = await vscode.window.showInformationMessage(
+    "Turn on smart search?",
+    {
+      modal: true,
+      detail:
+        "Package Files for a Task will find files by meaning as well as words, so \"sign in\" also finds authenticate. " +
+        "It downloads a 32 MB model from huggingface.co once. The search runs on your machine and your files never leave it.",
+    },
+    "Download and Turn On"
+  );
+  if (!choice) return;
+  const result = await run(["config", "--smart-search"], os.homedir(), "Setting up smart search");
+  if (!result) return;
+  if (!result.ok) return showFailure(result, os.homedir());
+  void vscode.window.showInformationMessage("Smart search is on. Package Files for a Task now finds files by meaning too.");
+}
+
+async function smartSearchOff(): Promise<void> {
+  const result = await run(["config", "--no-smart-search"], os.homedir(), "Turning off smart search");
+  if (!result) return;
+  if (!result.ok) return showFailure(result, os.homedir());
+  void vscode.window.showInformationMessage("Smart search is off, and its model was deleted.");
 }
 
 async function packageGitHub(): Promise<void> {

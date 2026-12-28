@@ -137,6 +137,20 @@ It added 3.3, so it isn't shipped. `fresh` was run once:
 - 69% is a fairer picture of keyword search in real use than the 76% on
   commit subjects.
 
+## 0.9.3: better keyword ranking, and meaning as an opt-in
+
+`report` and `fresh` have been looked at, so from here on they only help choose
+settings. The numbers for 0.9.3 come from `final` in `issues.json`: 636 issue
+titles from 8 repositories nothing here was ever run on (closed by one merged
+pull request, at least 60 usable cases, at most 2 repositories per language).
+
+Set before the first run on `final`:
+
+- It is run once, with the settings already committed.
+- The new keyword ranking replaces 0.9.2's only if R@8 goes up there.
+- Searching by meaning is offered as an opt-in whatever it adds, and the docs
+  give the number measured here.
+
 ## What this doesn't show
 
 - Commit subjects are written after the change, by people who know the code.

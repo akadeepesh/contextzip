@@ -32,10 +32,12 @@ GRID = [(w, s) for w in (0.5, 0.8, 1.2, 1.8, 2.5) for s in (0.35, 0.5)]
 
 def fetch(work: Path, spec: dict) -> None:
     path = bench.repo_dir(work, spec)
+    depth = []
     if not (path / ".git").is_dir():
         bench.fetch(work, {**spec, "depth": 2})
+        depth = ["--depth=2"]  # not on bench.py's clones: it would cut off the history they need
     url = f"https://github.com/{spec['repo']}"
-    bench.git(path, "fetch", "-q", "--no-tags", "--depth=2", url, spec["sha"], *[c["commit"] for c in spec["cases"]])
+    bench.git(path, "fetch", "-q", "--no-tags", *depth, url, spec["sha"], *[c["commit"] for c in spec["cases"]])
 
 
 def run_repo(job: tuple[str, dict, list]) -> list[dict]:
@@ -105,7 +107,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("fetch", "run"))
     parser.add_argument("--work", type=Path, required=True)
-    parser.add_argument("--group", choices=("tune", "fresh"), required=True)
+    parser.add_argument("--group", choices=("tune", "fresh", "final"), required=True)
     parser.add_argument("--grid", action="store_true", help="compare settings; tune only")
     args = parser.parse_args()
     if args.command == "fetch":

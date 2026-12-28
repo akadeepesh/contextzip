@@ -297,7 +297,13 @@ cz --prompt "add rate limiting to the login endpoint"
 
 描述任务，contextzip 会在你的文件中搜索其中的词，并打包最匹配的文件，最多 10 个。搜索在你的电脑上进行，不需要 API 密钥，也不发送任何内容。ZIP 中还会附带一份描述任务的 `prompt.txt`，用 `--dry-run` 可以查看会选中哪些文件以及原因。
 
-它匹配的是词，不是含义，所以请使用代码里的词："rate limit the login view" 比 "stop people guessing passwords" 效果更好。
+默认按词匹配，所以请使用代码里的词："rate limit the login view" 比 "stop people guessing passwords" 效果更好。如果想同时按含义查找文件（例如用 "sign in" 找到 `authenticate`），请开启智能搜索：
+
+```bash
+cz config --smart-search      # 只需下载一次 32 MB，之后可离线使用
+```
+
+智能搜索同样在你的电脑上运行。用 pip 安装时还需要 numpy：`pip install "contextzip[search]"`。
 
 如果你设置了 Gemini API 密钥，则由 [Gemini](https://ai.google.dev/) 来挑选文件。它只会收到文件的**路径和大小**、你的提示词以及检测到的技术栈，从不会收到文件内容。在 `"ai"` 中设置 `"provider": "local"` 可始终在本机搜索。
 
@@ -361,7 +367,7 @@ contextzip 运行你的命令并监视其输出。一旦出现堆栈跟踪（可
 | `cz doctor` | 检查在本机上是否一切正常 |
 | `cz completions --install` | 为 bash、zsh、fish 或 PowerShell 配置 Tab 补全 |
 | `cz watch -- COMMAND` | 运行命令，出错时打包调试上下文 |
-| `cz config …` | 工作区位置、可选的 Gemini 密钥和可视化配置界面 |
+| `cz config …` | 智能搜索、工作区位置、可选的 Gemini 密钥和可视化配置界面 |
 | `cz mcp` | 运行面向 AI 智能体的 MCP 服务器 |
 | `cz update` | 更新到最新版本 |
 | `cz setup-path` | 当 pip 没有把 `cz` 加入 PATH 时修复它 |
@@ -498,7 +504,7 @@ pkg = create_zip(get_files(repo.project_dir), output=repo.zip_path)
 ## 隐私与安全
 
 - **默认本地运行。** 打包、`apply`、`watch` 和配置界面从不发起网络请求。
-- **网络使用需主动开启。** 只有以下功能会用到：设置了 Gemini 密钥时的 `--prompt`（发送文件路径、大小、你的提示词和检测到的技术栈，从不发送文件内容）、打包远程仓库（从其平台下载）、`apply --pr`（把修改过的文件推送到 GitHub 并打开 Pull Request），以及 `cz update` 和 `cz doctor --online`（向 PyPI 查询最新版本号）。
+- **网络使用需主动开启。** 只有以下功能会用到：设置了 Gemini 密钥时的 `--prompt`（发送文件路径、大小、你的提示词和检测到的技术栈，从不发送文件内容）、`cz config --smart-search`（从 Hugging Face 下载一次模型）、打包远程仓库（从其平台下载）、`apply --pr`（把修改过的文件推送到 GitHub 并打开 Pull Request），以及 `cz update` 和 `cz doctor --online`（向 PyPI 查询最新版本号）。
 - **没有遥测。** 不收集、不回传任何数据。
 - **机密会被排除或脱敏。** 见 [机密](#机密)。
 

@@ -59,7 +59,7 @@ measured.
   indexing every word. Measuring file length in bytes instead of words cost
   0.3 points on the `report` repositories.
 
-## Embeddings: tried, not shipped
+## Embeddings: first try, for 0.9.2
 
 Keyword search can't link "sign in" to `authenticate`. Embeddings can. The rule
 was set before the test: ship them only if they add at least 5 points of R@8
@@ -117,7 +117,8 @@ python tools/search_bench/issues.py fetch --work DIR --group fresh
 python tools/search_bench/issues.py run --work DIR --group fresh    # needs numpy and DIR/models/potion
 ```
 
-It added 3.3, so it isn't shipped. `fresh` was run once:
+It added 3.3, so 0.9.2's ranking didn't get it. The next section is what
+changed that. `fresh` was run once:
 
 | Issue titles, 8 `fresh` repositories | Cases | R@5 | R@8 | R@12 | First right |
 |---|--:|--:|--:|--:|--:|
@@ -150,6 +151,47 @@ Set before the first run on `final`:
 - The new keyword ranking replaces 0.9.2's only if R@8 goes up there.
 - Searching by meaning is offered as an opt-in whatever it adds, and the docs
   give the number measured here.
+
+### Results
+
+```bash
+python tools/search_bench/issues.py fetch --work DIR --group final
+python tools/search_bench/issues.py run --work DIR --group final    # about 7 minutes
+```
+
+| Issue titles, 8 `final` repositories | Cases | R@5 | R@8 | R@12 | First right |
+|---|--:|--:|--:|--:|--:|
+| 0.9.2 | 636 | 62.5% | 69.8% | 74.3% | 45.0% |
+| 0.9.3 | 636 | 67.5% | 74.4% | 79.8% | 47.7% |
+| 0.9.3 with smart search (words and meaning) | 636 | 69.7% | 76.8% | 80.8% | 50.0% |
+
+- The new keyword ranking adds 4.6 points at 8 (95% interval +2.9 to +6.5).
+  It helps in 7 of the 8 repositories and costs 2 points in `cli/cli`.
+- Smart search adds 2.4 more (+1.2 to +3.5), and helps in all 8.
+- `final` was run twice. The first run scored 77.2% with meaning. After it, the
+  meaning step stopped reading tests, docs and data files, which more than
+  halves its work. That was chosen on the older repositories, where it made no
+  difference, and the second run is the code that ships. Nothing else changed,
+  and the keyword numbers are the same in both.
+- A search takes 0.02 s on Flask (220 files) and 0.6 s on Django (6,631), or
+  0.2 s and 2.2 s with smart search.
+
+### What was tried
+
+Settings were chosen on the 14 commit repositories and the 13 issue
+repositories above. Changes in R@8 there, commits and issues, one at a time:
+
+- Kept: a flatter bonus for rare words (+0.7, +0.6), names spelled like code
+  (+0.6, +0.5), a file's tests speaking for it (+0.9, +1.2), its folder's best
+  files (+1.3, +1.0), a little more for bigger files (+0.7, +0.7), words close
+  together (+0.1, +0.6) and words that follow each other (+0.3, -0.3, but +2 for
+  the first file on issues). Together: +3.4 and +5.6.
+- Dropped: a list of 60 synonyms and abbreviations (-0.4, -0.3), cutting more
+  word endings (0.0, -0.7), ignoring labels like "[Bug]:" (-2.9, -0.3).
+- Meaning: a weight of 0.35 gave +2.1 on commits, +1.4 on issues and about +9 on
+  the 80 hand-written prompts. A higher weight helped commits and the
+  hand-written prompts and hurt issues. Other ways of adding up the two scores
+  were no better.
 
 ## What this doesn't show
 

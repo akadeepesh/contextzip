@@ -44,7 +44,7 @@ Every command and flag in one place. `cz` is a short alias for `contextzip` — 
 | `contextzip --max-tokens 150k --trim` | Keep the ZIP within a token budget, leaving out the least important files |
 | `contextzip apply [ZIP]` | Write an AI-returned ZIP back into your project, safely (or `--pr`: as a GitHub pull request) |
 | `contextzip watch -- COMMAND` | Run a command and package debug context when an error appears |
-| `contextzip config …` | Workspace location, the optional Gemini key, visual include/exclude UI |
+| `contextzip config …` | Smart search, workspace location, the optional Gemini key, visual include/exclude UI |
 | `contextzip init` | Set a project up: see what would be packaged, save the defaults |
 | `contextzip doctor` | Check that everything contextzip needs works on this machine |
 | `contextzip completions [SHELL]` | Tab completion for bash, zsh, fish or PowerShell |
@@ -154,17 +154,30 @@ The token count (`46,210 tokens`) tells you whether the ZIP will fit before you 
 ```
 $ cz --prompt "add a rate limit to the login page" --dry-run
 ✓ Found 10 files  · for "add a rate limit to the login page"
-  · templates/emails/signal-rate-limited-body-text.html  matches: rate, limit
-  · templates/emails/signal-rate-limited-body-html.html  matches: rate, limit
   · hc/lib/emails.py  matches: rate, limit, login
   · hc/integrations/signal/views.py  matches: rate, limit, login, page
+  · hc/integrations/signal/transport.py  matches: rate, limit
+  · templates/emails/signal-rate-limited-body-html.html  matches: rate, limit
   …
 ```
 
-- **How it picks.** It looks for the task's words in every included file and in its path. Rare words, file names and definitions count more; tests, docs and data files count less unless the task is about them. A file you name in the task comes first.
+- **How it picks.** It looks for the task's words in every included file and in its path. Rare words, file names and definitions count more, and so do words that stand together and names spelled like code (`trusted_hosts`). A file also gains when its tests or its neighbours match. Tests, docs and data files count less unless the task is about them. A file you name in the task comes first.
 - **On your machine.** Nothing is sent, there is no index or cache, and secret files such as `.env` are only matched by path, never opened. Files over 1 MB and minified files are matched by path only too.
-- **It matches words, not meaning.** "sign in" doesn't find a file that only says `authenticate`, so use the words your code uses. If nothing matches, it says so and exits 1 (0 on a dry run).
-- **How well it works.** On 951 past commits from 8 open-source projects, with the commit message as the task, the first 8 files it picked included 76% of the files the commit changed. On 50 tasks worded to avoid the code's own words, that was 36%. The [benchmark](https://github.com/akadeepesh/contextzip/tree/main/tools/search_bench) has the method and its limits.
+- **It matches words, not meaning,** unless you turn on smart search (below). "sign in" doesn't find a file that only says `authenticate`, so use the words your code uses. If nothing matches, it says so and exits 1 (0 on a dry run).
+- **How well it works.** With the titles of 636 closed issues from 8 open-source projects as the tasks, the first 8 files it picked included 74% of the files the fix changed, and 77% with smart search. The [benchmark](https://github.com/akadeepesh/contextzip/tree/main/tools/search_bench) has the method and its limits.
+
+**Smart search** finds files by meaning as well as words. It is off until you set it up:
+
+```bash
+contextzip config --smart-search      # downloads a 32 MB model once
+contextzip config --no-smart-search   # turns it off and deletes the model
+```
+
+- After the download it works offline. File contents never leave your machine, and nothing read from them is stored.
+- Installed with pip, it also needs numpy: `pip install "contextzip[search]"`. The npm, Homebrew, Scoop and VS Code builds include it.
+- It helps most when your words differ from the code's. A file that shares no word with the task is shown as `close in meaning`.
+- It adds 0.2 s to a run on Flask (220 files) and 1.6 s on Django (6,631 files).
+- The model is [potion-code-16M-v2](https://huggingface.co/minishlab/potion-code-16M-v2) by MinishLab (MIT), pinned to one version and checked against its SHA-256.
 
 **With a Gemini key.** If a Gemini API key is set, Gemini picks the files instead. It gets your prompt, the detected stack, and the paths and sizes of the files, never their contents. If it is rate limited, the search on your machine takes over; any other Gemini error stops the run. To always search on your machine, set this in `.contextzip/config.json`:
 
@@ -438,12 +451,14 @@ Notes:
 Manage configuration. With no flags it shows the current configuration status (including whether a Gemini key is stored or comes from the `GEMINI_API_KEY` environment variable).
 
 ```bash
-contextzip config [--reset-key] [--set-workspace LOCATION] [--reset-workspace]
+contextzip config [--smart-search | --no-smart-search]
+                  [--reset-key] [--set-workspace LOCATION] [--reset-workspace]
                   [--show-key-path] [--ui]
 ```
 
 | Flag | Description |
 |---|---|
+| `--smart-search`, `--no-smart-search` | Let `--prompt` find files by meaning too. Downloads a 32 MB model once; `--no-smart-search` deletes it. See [Files for a task](#files-for-a-task). |
 | `--reset-key` | Clear the stored Gemini API key and ask for a new one. |
 | `--set-workspace LOCATION` | Set your personal default for where `.contextzip/` lives: `git-root`, `cwd`, or a path. |
 | `--reset-workspace` | Clear your personal workspace location override. |
@@ -451,6 +466,7 @@ contextzip config [--reset-key] [--set-workspace LOCATION] [--reset-workspace]
 | `--ui` | Open a local browser tab to set include/exclude rules visually and write `.contextzip/config.json`. |
 
 ```bash
+contextzip config --smart-search            # --prompt finds files by meaning too
 contextzip config --reset-key               # clear Gemini key, re-onboard
 contextzip config --set-workspace cwd       # always use ./.contextzip here
 contextzip config --set-workspace git-root  # back to the default
@@ -554,6 +570,7 @@ contextzip doctor --json       # {"checks": [{"name", "ok", "detail", "fix"}]}
 | git | Whether git is installed; only `--git-changes` needs it. |
 | Project | The project root from here, its stacks, whether it has a config, and the size of `.contextzip/` and its snapshots. |
 | Gemini key | Whether one is set (it's never printed). Optional: `--prompt` works without one. |
+| Smart search | Whether it is on, has numpy, and its model is intact. Optional. |
 | Terminal | The output encoding, whether it's a terminal, its width, and `NO_COLOR`. |
 
 It ends with "✓ Everything looks fine." or "! N things to look at." and exits 0 either way; `--strict` exits 1 when anything needs a look. A check that fails to run says "could not check" instead of stopping the rest. `doctor` never changes anything, and only uses the network with `--online`.
@@ -700,7 +717,7 @@ Every object has `ok`, `command`, `version`, `warnings` (strings) and `log` (eac
 
 | Command | Fields |
 |---|---|
-| `contextzip`, `include`, `exclude` | `mode`, `dry_run`, `project` (`root`, `kind`), `remote` (with `--from`), `detection`, `files` (counts, `included_bytes`, `estimated_tokens`, `tokens`, `included_files`, warnings; `excluded_files` with `--verbose`), `ai` (with `--prompt`: `prompt`, `selected`, `method` (`"local"` or `"gemini"`), and `matches`, the words found in each file, for a local search), `zip` (path, sizes, `estimated_tokens`, `tokens`, `snapshot`, `redacted`; `null` on a dry run), `fit`, `report`, `clipboard` |
+| `contextzip`, `include`, `exclude` | `mode`, `dry_run`, `project` (`root`, `kind`), `remote` (with `--from`), `detection`, `files` (counts, `included_bytes`, `estimated_tokens`, `tokens`, `included_files`, warnings; `excluded_files` with `--verbose`), `ai` (with `--prompt`: `prompt`, `selected`, `method` (`"local"` or `"gemini"`), and for a local search `smart_search` and `matches`, the words found in each file, none for one that is only close in meaning), `zip` (path, sizes, `estimated_tokens`, `tokens`, `snapshot`, `redacted`; `null` on a dry run), `fit`, `report`, `clipboard` |
 | `apply` (`"command": "apply-zip"`) | `project`, `plan` (`snapshot`, `remap`, `needs_decision`, `counts`, and `files`: each with `path`, `source`, `status`, `safe`, `reason`, `moved_from`, …), `result` (`written`, `skipped`, `removed`, `zip_kept`, `archived_to`; `null` when nothing was written), `report` |
 | `tokens` | `project`, `detection`, `tokens` (as below, with every folder at `--depth` and `--top` files), `fit` |
 | `snapshots` | `project`, `snapshots` (`id`, `token`, `label`, `mode`, `files`, `status`, `created`) |

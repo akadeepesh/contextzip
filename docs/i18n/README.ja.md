@@ -297,7 +297,13 @@ cz --prompt "add rate limiting to the login endpoint"
 
 タスクを説明すると、contextzip がその単語をファイルの中から検索し、最も合うファイルを最大 10 個パックします。検索は手元のマシンで行われ、API キーは不要で、何も送信しません。ZIP にはタスクを説明する `prompt.txt` も入ります。`--dry-run` を付けると、どのファイルがなぜ選ばれるかを確認できます。
 
-意味ではなく単語で照合するので、コードで使っている単語を書いてください。"rate limit the login view" のほうが "stop people guessing passwords" よりうまくいきます。
+標準では単語で照合するので、コードで使っている単語を書いてください。"rate limit the login view" のほうが "stop people guessing passwords" よりうまくいきます。意味でもファイルを探せるようにする（"sign in" で `authenticate` も見つかる）には、スマート検索をオンにします：
+
+```bash
+cz config --smart-search      # 32 MB を一度だけダウンロード。その後はオフラインで動作
+```
+
+スマート検索も手元のマシンで動きます。pip の場合は numpy も必要です：`pip install "contextzip[search]"`。
 
 Gemini API キーを設定している場合は、代わりに [Gemini](https://ai.google.dev/) がファイルを選びます。送られるのはファイルの**パスとサイズ**、プロンプト、検出したスタックだけで、ファイルの中身は決して送られません。常に手元で検索するには、`"ai"` の中に `"provider": "local"` を設定します。
 
@@ -361,7 +367,7 @@ contextzip がコマンドを実行して出力を監視します。スタック
 | `cz doctor` | このマシンですべてが動くかをチェック |
 | `cz completions --install` | bash・zsh・fish・PowerShell のタブ補完 |
 | `cz watch -- COMMAND` | コマンドを実行し、エラー発生時にデバッグ用コンテキストをパック |
-| `cz config …` | ワークスペースの場所、任意の Gemini キー、ビジュアル設定 UI |
+| `cz config …` | スマート検索、ワークスペースの場所、任意の Gemini キー、ビジュアル設定 UI |
 | `cz mcp` | AI エージェント向け MCP サーバーを起動 |
 | `cz update` | 最新リリースに更新 |
 | `cz setup-path` | pip が `cz` を PATH に入れなかったときに修正 |
@@ -498,7 +504,7 @@ pkg = create_zip(get_files(repo.project_dir), output=repo.zip_path)
 ## プライバシーとセキュリティ
 
 - **既定でローカル。** パック、`apply`、`watch`、設定 UI はネットワークリクエストを一切行いません。
-- **ネットワーク利用はオプトインです。** 使うのは次の場合だけです：Gemini キーがあるときの `--prompt`（ファイルのパス、サイズ、プロンプト、検出したスタックを送信。中身は送りません）、リモートリポジトリのパック（ホストからダウンロード）、`apply --pr`（変更したファイルを GitHub にプッシュしてプルリクエストを作成）、`cz update` と `cz doctor --online`（PyPI に最新のバージョン番号を問い合わせ）。
+- **ネットワーク利用はオプトインです。** 使うのは次の場合だけです：Gemini キーがあるときの `--prompt`（ファイルのパス、サイズ、プロンプト、検出したスタックを送信。中身は送りません）、`cz config --smart-search`（Hugging Face からモデルを一度だけダウンロード）、リモートリポジトリのパック（ホストからダウンロード）、`apply --pr`（変更したファイルを GitHub にプッシュしてプルリクエストを作成）、`cz update` と `cz doctor --online`（PyPI に最新のバージョン番号を問い合わせ）。
 - **テレメトリなし。** 何も収集・送信しません。
 - **シークレットは除外またはマスクされます。** [シークレット](#シークレット) を参照。
 

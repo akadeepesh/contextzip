@@ -279,7 +279,7 @@ async function packageForTask(): Promise<void> {
   if (!folder) return;
   const task = await vscode.window.showInputBox({
     title: "Package files for a task",
-    prompt: "Describe the task, using words from your code. contextzip finds the files that match; their contents never leave your machine.",
+    prompt: "Describe the task, best with words from your code. contextzip finds the files that fit; their contents never leave your machine.",
     placeHolder: "fix the login redirect bug",
     ignoreFocusOut: true,
   });

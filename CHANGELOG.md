@@ -9,6 +9,24 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Smart search: `--prompt` finds files by meaning, not only by words.**
+  "sign in" also finds `authenticate`. Turn it on with
+  `contextzip config --smart-search`: one 32 MB download, then it works
+  offline and nothing leaves your machine. With pip it needs numpy
+  (`pip install "contextzip[search]"`); the other builds include it.
+- `contextzip doctor` and `contextzip config` show whether smart search is on,
+  and `--json` has `ai.smart_search`.
+
+### Changed
+- **`--prompt` picks better files, with nothing to set up.** Words that stand
+  together, names spelled like code, matching tests and neighbouring files now
+  count. With 636 issue titles from 8 projects as the tasks, the first 8 files
+  included 74% of the files the fix changed, up from 70%, and 77% with smart
+  search. Method and limits are in `tools/search_bench/README.md`.
+- The standalone builds (npm, Homebrew, Scoop, VS Code) are bigger, because
+  they include numpy: 29 MB instead of 19 MB to download on Windows.
+
 ## [0.9.2] — 2026-12-28
 
 ### Added

@@ -16,7 +16,9 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import sys
 import time
+import types
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
@@ -27,7 +29,16 @@ import bench
 from contextzip.ai import local, meaning
 
 CASES = json.loads((bench.HERE / "issues.json").read_text(encoding="utf-8"))
-GRID = [(w, s) for w in (0.5, 0.8, 1.2, 1.8, 2.5) for s in (0.35, 0.5)]
+GRID = [(w, s) for w in (0.2, 0.35, 0.5, 0.8, 1.2) for s in (0.35, 0.5)]
+
+
+def released(tag: str):
+    """contextzip/ai/local.py as it was in the release *tag*."""
+    code = bench.git(bench.HERE, "show", f"{tag}:contextzip/ai/local.py").decode()
+    module = types.ModuleType(f"local_{tag}")
+    sys.modules[module.__name__] = module  # dataclasses look it up
+    exec(compile(code, module.__name__, "exec"), module.__dict__)
+    return module
 
 
 def fetch(work: Path, spec: dict) -> None:
@@ -44,6 +55,7 @@ def run_repo(job: tuple[str, dict, list]) -> list[dict]:
     work, spec, settings = Path(job[0]), job[1], job[2]
     repo = bench.Repo(bench.repo_dir(work, spec))
     model = meaning.Model(work / "models/potion")
+    old = released("v0.9.2")
     # The same file is in hundreds of cases: cut it and look its words up once.
     cut, tokens, cuts, known = meaning.chunks, model.tokens, {}, {}
 
@@ -65,15 +77,19 @@ def run_repo(job: tuple[str, dict, list]) -> list[dict]:
         repo.load({sha for sha, size in tree.values() if size <= local.MAX_CONTENT_BYTES})
         tree = {rel: v for rel, v in tree.items() if b"\0" not in repo.blobs.get(v[0], b"")[:512]}
         answers = [a for a in case["answers"] if a in tree]
-        terms = local.parse_task(case["title"])
-        if not answers or not terms:
+        task = local.read_task(case["title"])
+        if not answers or not task.terms:
             continue
         data = {rel: repo.blobs.get(sha, b"") for rel, (sha, _) in tree.items()}
-        docs = [local.scan(rel, data[rel], terms) for rel in tree]
+        docs = [local.scan(rel, data[rel], task) for rel in tree]
+        old_docs = [old.scan(rel, data[rel], list(task.terms)) for rel in tree]
         near = model.closeness(case["title"], data.items())
         for name, weights in settings:
             started = time.perf_counter()
-            found = local.rank(case["title"], docs, 12, weights or local.WEIGHTS, near if weights else None)
+            if name == "words, 0.9.2":
+                found = old.rank(case["title"], old_docs, 12)
+            else:
+                found = local.rank(case["title"], docs, 12, weights or local.WEIGHTS, near if weights else None)
             rows.append(
                 {
                     "repo": spec["repo"], "title": case["title"], "same_author": case["same_author"], "answers": answers,
@@ -114,9 +130,9 @@ def main() -> None:
         for spec in CASES[args.group]:
             fetch(args.work, spec)
         return
-    if args.grid and args.group != "tune":
-        parser.error("settings are chosen on tune only")
-    settings: list = [("words", None), ("words and meaning", local.WEIGHTS)]
+    if args.grid and args.group == "final":
+        parser.error("settings are never chosen on final")
+    settings: list = [("words", None), ("words, 0.9.2", None), ("words and meaning", local.WEIGHTS)]
     if args.grid:
         settings += [(f"meaning {w}, side {s}", replace(local.WEIGHTS, meaning=w, meaning_side=s)) for w, s in GRID]
     with ProcessPoolExecutor(max_workers=4) as pool:

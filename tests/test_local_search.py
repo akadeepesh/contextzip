@@ -28,14 +28,14 @@ def pick(prompt: str, files: dict[str, str | bytes], n: int = 10) -> list[str]:
 
 
 def find(prompt: str, files: dict[str, str | bytes], n: int = 10) -> list[local.Match]:
-    terms = local.parse_task(prompt)
-    docs = [local.scan(rel, data.encode("utf-8") if isinstance(data, str) else data, terms) for rel, data in files.items()]
+    task = local.read_task(prompt)
+    docs = [local.scan(rel, data.encode("utf-8") if isinstance(data, str) else data, task) for rel, data in files.items()]
     return local.rank(prompt, docs, n)
 
 
 def count(word: str, text: str) -> int:
-    (term,) = local.parse_task(word)
-    return local.scan("x", text.encode("utf-8"), [term]).counts.get(term.stem, 0)
+    task = local.read_task(word)
+    return local.scan("x", text.encode("utf-8"), task).counts.get(task.terms[0].stem, 0)
 
 
 class WordTests(unittest.TestCase):

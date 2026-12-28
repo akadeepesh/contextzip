@@ -295,8 +295,8 @@ def run_repo(job: tuple[str, dict, bool]) -> dict:
             if sha not in binary:
                 binary[sha] = b"\0" in repo.blobs.get(sha, b"")[:512]
         everything = {rel: v for rel, v in everything.items() if not binary[v[0]]}  # neither method picks these
-        terms = local.parse_task(case["prompt"])
-        docs = {rel: local.scan(rel, repo.blobs[sha], terms) if sha in repo.blobs else local.Doc(rel) for rel, (sha, _) in everything.items()}
+        task = local.read_task(case["prompt"])
+        docs = {rel: local.scan(rel, repo.blobs[sha], task) if sha in repo.blobs else local.Doc(rel) for rel, (sha, _) in everything.items()}
         sizes.append(len(everything))
         pools = {"all": everything, "source": {rel: v for rel, v in everything.items() if is_source(rel)}}
         for pool, files in pools.items():

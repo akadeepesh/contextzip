@@ -26,6 +26,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import statistics
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,6 +53,10 @@ class Weights:
     """Bonus for a word in the name of something the file defines."""
     side: float = 0.5
     """Tests, docs, data files and migrations count this much."""
+    meaning: float = 0.5
+    """How much closeness in meaning counts next to the words, when there is any (see meaning.py)."""
+    meaning_side: float = 0.35
+    """`side`, for closeness in meaning."""
 
 
 WEIGHTS = Weights()
@@ -283,8 +288,32 @@ def _mentioned(prompt: str, paths: list[str]) -> list[str]:
     return found
 
 
-def rank(prompt: str, docs: Iterable[Doc], max_files: int = MAX_FILES, weights: Weights = WEIGHTS) -> list[Match]:
-    """The files that fit the task best, best first. A file that shares no word with it is never returned."""
+def _add_closeness(scores: dict[str, float], closeness: dict[str, float], aside: set[str], w: Weights) -> dict[str, float]:
+    """Both rankings on a scale of 0 to 1, added up. A file no closer than the middle one gets nothing for it."""
+    close = {p: max(c, 0.0) * (w.meaning_side if p in aside else 1.0) for p, c in closeness.items()}
+    middle = statistics.median(close.values())
+    span = max(close.values()) - middle
+    best = max(scores.values(), default=0.0)
+    out = {p: s / best for p, s in scores.items()} if best > 0 else {}
+    if span > 0:
+        for path, value in close.items():
+            if value > middle:
+                out[path] = out.get(path, 0.0) + w.meaning * (value - middle) / span
+    return out
+
+
+def rank(
+    prompt: str,
+    docs: Iterable[Doc],
+    max_files: int = MAX_FILES,
+    weights: Weights = WEIGHTS,
+    closeness: dict[str, float] | None = None,
+) -> list[Match]:
+    """
+    The files that fit the task best, best first. Without *closeness*, a file
+    that shares no word with the task is never returned. *closeness* is
+    {path: how close in meaning} from meaning.py.
+    """
     w = weights
     docs = list(docs)
     terms = parse_task(prompt)
@@ -312,10 +341,12 @@ def rank(prompt: str, docs: Iterable[Doc], max_files: int = MAX_FILES, weights: 
 
     asked = {m.lower() for m in _WORD.findall(prompt)}
     about = {kind for kind, names in _ABOUT.items() if asked & names}
+    aside = {d.path for d in docs if (kind := _kind(d.path)) is not None and kind not in about}
     for path in scores:
-        kind = _kind(path)
-        if kind is not None and kind not in about:
+        if path in aside:
             scores[path] *= w.side
+    if closeness:
+        scores = _add_closeness(scores, closeness, aside, w)
 
     # Rounded, so a last-digit difference between platforms can't change the order.
     order = sorted(scores, key=lambda p: (-round(scores[p], 9), p))

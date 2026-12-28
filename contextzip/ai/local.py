@@ -84,7 +84,7 @@ _MAX_COUNT = 200
 # Words this many lines apart, or less, are together.
 _TOGETHER_LINES = 20
 # When no file shares a word with the task, one has to be at least this close in meaning to it.
-_CLOSE_ENOUGH = 0.3
+_CLOSE_ENOUGH = 0.2
 # At most this many characters between two words of a phrase: "rate-limit", "rate, limit".
 _PHRASE_GAP = 4
 

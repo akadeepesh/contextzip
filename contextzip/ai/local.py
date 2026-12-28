@@ -18,7 +18,8 @@ Files are ranked with BM25, the scoring behind most text search engines:
   - A file the task names ("fix cli.py") comes first.
 
 It matches words, not meaning: "sign in" won't find a file that only says
-"authenticate". tools/search_bench measures how often it's right.
+"authenticate". Smart search (meaning.py), which the user turns on, adds that.
+tools/search_bench measures how often both are right.
 
 There is no index and no cache. Each run looks through the files for the
 task's own words, which is fast enough, and means nothing read from a file is
@@ -32,7 +33,7 @@ import os
 import re
 import statistics
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -73,9 +74,7 @@ class Weights:
     size: float = 0.07
     """How much more a file counts for being bigger than the average one."""
     meaning: float = 0.35
-    """How much closeness in meaning counts next to the words, when there is any (see meaning.py)."""
-    meaning_side: float = 0.35
-    """`side`, for closeness in meaning."""
+    """How much closeness in meaning counts next to the words, with smart search on (see meaning.py)."""
 
 
 WEIGHTS = Weights()
@@ -84,6 +83,8 @@ WEIGHTS = Weights()
 _MAX_COUNT = 200
 # Words this many lines apart, or less, are together.
 _TOGETHER_LINES = 20
+# When no file shares a word with the task, one has to be at least this close in meaning to it.
+_CLOSE_ENOUGH = 0.3
 # At most this many characters between two words of a phrase: "rate-limit", "rate, limit".
 _PHRASE_GAP = 4
 
@@ -144,7 +145,7 @@ _DEFINITION = re.compile(
 class Match:
     path: str
     words: tuple[str, ...]
-    """The words of the task found in the file or its path, as the task spells them."""
+    """The words of the task found in the file or its path, as the task spells them. Empty for a file that's only close in meaning."""
 
 
 @dataclass(frozen=True)
@@ -426,9 +427,18 @@ def _add_relatives(scores: dict[str, float], kinds: dict[str, str | None], w: We
         scores[path] += w.neighbours * best[path.rpartition("/")[0]]
 
 
-def _add_closeness(scores: dict[str, float], closeness: dict[str, float], aside: set[str], w: Weights) -> dict[str, float]:
+def set_aside(prompt: str, paths: Iterable[str]) -> set[str]:
+    """The tests, docs, data files and migrations among *paths*, except the kind the task is about."""
+    asked = {m.lower() for m in _WORD.findall(prompt)}
+    about = {kind for kind, names in _ABOUT.items() if asked & names}
+    return {path for path in paths if (kind := _kind(path)) is not None and kind not in about}
+
+
+def _add_closeness(scores: dict[str, float], closeness: dict[str, float], paths: list[str], w: Weights) -> dict[str, float]:
     """Both rankings on a scale of 0 to 1, added up. A file no closer than the middle one gets nothing for it."""
-    close = {p: max(c, 0.0) * (w.meaning_side if p in aside else 1.0) for p, c in closeness.items()}
+    close = {p: max(closeness.get(p, 0.0), 0.0) for p in paths}
+    if not scores:
+        return {p: c for p, c in close.items() if c >= _CLOSE_ENOUGH}
     middle = statistics.median(close.values())
     span = max(close.values()) - middle
     best = max(scores.values(), default=0.0)
@@ -450,7 +460,8 @@ def rank(
     """
     The files that fit the task best, best first. Without *closeness*, a file
     that shares no word with the task is never returned. *closeness* is
-    {path: how close in meaning} from meaning.py.
+    {path: how close in meaning} from meaning.py; a file that isn't in it isn't
+    close.
     """
     w = weights
     docs = sorted(docs, key=lambda d: d.path)  # so sums add up in the same order every time
@@ -499,10 +510,8 @@ def rank(
         if doc.together:
             scores[doc.path] += w.together * max(sum(sorted(worth[stem] for stem in stems)) for stems in doc.together)
 
-    asked = {m.lower() for m in _WORD.findall(prompt)}
-    about = {kind for kind, names in _ABOUT.items() if asked & names}
     kinds = {d.path: _kind(d.path) for d in docs}
-    aside = {path for path, kind in kinds.items() if kind is not None and kind not in about}
+    aside = set_aside(prompt, kinds)
     for path in scores:
         if path in aside:
             scores[path] *= w.side
@@ -511,7 +520,7 @@ def rank(
         if doc.size and doc.path in scores:
             scores[doc.path] *= max(0.3, 1 + w.size * math.log(max(doc.size, 50) / average))
     if closeness:
-        scores = _add_closeness(scores, closeness, aside, w)
+        scores = _add_closeness(scores, closeness, list(kinds), w)
 
     # Rounded, so a last-digit difference between platforms can't change the order.
     order = sorted(scores, key=lambda p: (-round(scores[p], 9), p))
@@ -524,43 +533,64 @@ def rank(
 # ---------------------------------------------------------------------------
 
 
-def _load(project_dir: Path, path: str, size: int, task: Task) -> Doc | None:
-    """One file, read and scanned. None if it's gone since the scan; its path alone if it can't be read."""
+def _load(project_dir: Path, path: str, size: int, task: Task) -> tuple[Doc | None, bytes]:
+    """One file, scanned, and its contents. None if it's gone since the scan; its path alone if it can't be read."""
     from contextzip.redact import is_spring_config, redact_spring_config
 
     try:
         with open(project_dir / path, "rb") as fh:
             data = fh.read(size + 1024)  # a bound, in case it's growing
     except FileNotFoundError:
-        return None
+        return None, b""
     except (OSError, ValueError):
-        return Doc(path)
+        return Doc(path), b""
     if is_spring_config(path):
         # The ZIP gets these redacted too, so search what the ZIP will hold.
         data = redact_spring_config(path, data.decode("utf-8", "replace"))[0].encode("utf-8")
-    return scan(path, data, task)
+    return scan(path, data, task), data
 
 
-def search(*, prompt: str, project_dir: Path, file_tree: list[tuple[str, int]], max_files: int | None = None) -> list[Match]:
+def search(
+    *,
+    prompt: str,
+    project_dir: Path,
+    file_tree: list[tuple[str, int]],
+    max_files: int | None = None,
+    closeness: Callable[[str, Iterable[tuple[str, bytes]]], dict[str, float]] | None = None,
+) -> list[Match]:
     """
     The files in *file_tree* that fit *prompt* best, best first, at most
     *max_files*. *file_tree* holds (path relative to *project_dir*, size)
     pairs the exclusion rules already let through; nothing else is read.
-    Empty when no file shares a word with the task.
+    Empty when no file fits.
+
+    *closeness* is meaning.Model.closeness when smart search is on. It gets
+    what this search reads anyway, without the tests, docs and data files.
     """
     from contextzip.redact import sensitive_paths
 
+    limit = max_files if max_files and max_files > 0 else MAX_FILES
     task = read_task(prompt)
     if not task.terms:
-        return rank(prompt, [Doc(path) for path, _ in file_tree], max_files or MAX_FILES)
-    secret = sensitive_paths(path for path, _ in file_tree)
+        return rank(prompt, [Doc(path) for path, _ in file_tree], limit)
+    paths = [path for path, _ in file_tree]
+    secret = sensitive_paths(paths)
+    aside = set_aside(prompt, paths) if closeness else set()
+    docs: list[Doc] = []
 
-    def load(entry: tuple[str, int]) -> Doc | None:
-        path, size = entry
-        if size > MAX_CONTENT_BYTES or path in secret:
-            return Doc(path)  # never opened
-        return _load(project_dir, path, size, task)
+    def read() -> Iterator[tuple[str, bytes]]:
+        # One at a time: the scan has just opened every file, so threads only add overhead.
+        for path, size in file_tree:
+            if size > MAX_CONTENT_BYTES or path in secret:
+                docs.append(Doc(path))  # never opened
+                continue
+            doc, data = _load(project_dir, path, size, task)
+            if doc is not None:
+                docs.append(doc)
+                if doc.size and path not in aside:
+                    yield path, data
 
-    # One at a time: the scan has just opened every file, so threads only add overhead.
-    docs = [load(entry) for entry in file_tree]
-    return rank(prompt, [d for d in docs if d is not None], max_files if max_files and max_files > 0 else MAX_FILES)
+    files = read()
+    near = closeness(prompt, files) if closeness else None
+    deque(files, maxlen=0)  # whatever closeness didn't ask for
+    return rank(prompt, docs, limit, closeness=near)

@@ -133,8 +133,9 @@ def write_scan_report(
             w("  by       : " + ("Gemini, from paths and sizes" if ai_selection.method == "gemini" else "a search on this machine"))
             for p in ai_selected or []:
                 words = ai_selection.reasons.get(p)
-                if words:
-                    w(f"  {p.relative_to(project_dir).as_posix():<60} matches: {', '.join(words)}")
+                if words or ai_selection.smart:
+                    why = f"matches: {', '.join(words)}" if words else "close in meaning"
+                    w(f"  {p.relative_to(project_dir).as_posix():<60} {why}")
         w("")
 
     if resolved.large_files:

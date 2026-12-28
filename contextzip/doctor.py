@@ -41,6 +41,7 @@ def run_checks(*, online: bool = False, cwd: Path | None = None) -> list[Check]:
         ("git", check_git),
         ("Project", lambda: check_project(cwd or Path.cwd())),
         ("Gemini key", check_gemini_key),
+        ("Smart search", check_smart_search),
         ("Terminal", check_terminal),
     ]
     results = []
@@ -207,6 +208,18 @@ def check_gemini_key() -> Check:
         source = "GEMINI_API_KEY" if os.environ.get("GEMINI_API_KEY", "").strip() else "saved in your contextzip config"
         return Check("Gemini key", True, f"set ({source})")
     return Check("Gemini key", True, "not set; optional, --prompt works without one")
+
+
+def check_smart_search() -> Check:
+    from contextzip.ai import model_store
+
+    if not model_store.is_installed():
+        return Check("Smart search", True, "off; optional, --prompt searches for words without it (contextzip config --smart-search)")
+    if not model_store.has_numpy():
+        return Check("Smart search", False, "the model is here, but numpy isn't installed", model_store.numpy_command())
+    if not model_store.verify():
+        return Check("Smart search", False, "the model is damaged", "contextzip config --smart-search")
+    return Check("Smart search", True, f"on, {model_store.NAME}")
 
 
 def check_terminal() -> Check:

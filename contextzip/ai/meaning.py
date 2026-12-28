@@ -1,9 +1,10 @@
 """
 ai/meaning.py — How close each file is to a task in meaning, not in words.
 
-The optional half of --prompt's local search. Keyword search (local.py) can't
-link "sign in" to `authenticate`; this can. It needs numpy and a 34 MB model
-the user downloads once (see model_store.py). Nothing here uses the network.
+Smart search, the half of --prompt's local search the user turns on. Keyword
+search (local.py) can't link "sign in" to `authenticate`; this can. It needs
+numpy and a 32 MB model, downloaded once (see model_store.py). Nothing here
+uses the network.
 
 The model is potion-code-16M-v2: a table with one vector per word piece. A
 text's vector is the average of its pieces' vectors, so there is no neural

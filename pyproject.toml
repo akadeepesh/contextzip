@@ -38,6 +38,8 @@ dependencies = [
 [project.optional-dependencies]
 # `contextzip mcp`: contextzip as an MCP server for AI agents.
 mcp = ["mcp>=2.3,<3; python_version >= '3.10'"]
+# `contextzip config --smart-search`: --prompt finds files by meaning too.
+search = ["numpy>=1.23"]
 
 [project.urls]
 Homepage = "https://www.contextzipcli.com/?utm_source=pypi"

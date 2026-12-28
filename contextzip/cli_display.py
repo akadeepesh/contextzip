@@ -884,7 +884,7 @@ def print_ai_selection(
         except ValueError:
             rel = str(path)
         words = selection.reasons.get(path)
-        why = f"  [dim]matches: {escape(', '.join(words))}[/]" if words else ""
+        why = f"  [dim]matches: {escape(', '.join(words))}[/]" if words else "  [dim]close in meaning[/]" if selection.smart else ""
         con.print(f"  [cyan]·[/] {escape(rel)}{why}", highlight=False, soft_wrap=True)
     if not preview:
         info("prompt.txt will be included in the ZIP", con=con)

@@ -72,7 +72,7 @@ class Weights:
     """How much a file gets of the score its folder's best files have."""
     size: float = 0.07
     """How much more a file counts for being bigger than the average one."""
-    meaning: float = 0.5
+    meaning: float = 0.35
     """How much closeness in meaning counts next to the words, when there is any (see meaning.py)."""
     meaning_side: float = 0.35
     """`side`, for closeness in meaning."""

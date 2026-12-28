@@ -27,7 +27,8 @@ This project uses [Semantic Versioning](https://semver.org/).
   included 74% of the files the fix changed, up from 70%, and 77% with smart
   search. Method and limits are in `tools/search_bench/README.md`.
 - The standalone builds (npm, Homebrew, Scoop, VS Code) are bigger, because
-  they include numpy: 29 MB instead of 19 MB to download on Windows.
+  they include numpy. Downloads grow from 19 to 29 MB on Windows, 33 to 53 MB
+  on Linux and 27 to 31 MB on Intel Macs.
 
 ## [0.9.2] — 2026-12-28
 

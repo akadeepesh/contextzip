@@ -29,7 +29,7 @@ import bench
 from contextzip.ai import local, meaning
 
 CASES = json.loads((bench.HERE / "issues.json").read_text(encoding="utf-8"))
-GRID = [(w, s) for w in (0.2, 0.35, 0.5, 0.8, 1.2) for s in (0.35, 0.5)]
+GRID = (0.2, 0.35, 0.5, 0.8, 1.2)
 
 
 def released(tag: str):
@@ -83,7 +83,8 @@ def run_repo(job: tuple[str, dict, list]) -> list[dict]:
         data = {rel: repo.blobs.get(sha, b"") for rel, (sha, _) in tree.items()}
         docs = [local.scan(rel, data[rel], task) for rel in tree]
         old_docs = [old.scan(rel, data[rel], list(task.terms)) for rel in tree]
-        near = model.closeness(case["title"], data.items())
+        aside = local.set_aside(case["title"], data)
+        near = model.closeness(case["title"], [(d.path, data[d.path]) for d in docs if d.size and d.path not in aside])
         for name, weights in settings:
             started = time.perf_counter()
             if name == "words, 0.9.2":
@@ -134,8 +135,8 @@ def main() -> None:
         parser.error("settings are never chosen on final")
     settings: list = [("words", None), ("words, 0.9.2", None), ("words and meaning", local.WEIGHTS)]
     if args.grid:
-        settings += [(f"meaning {w}, side {s}", replace(local.WEIGHTS, meaning=w, meaning_side=s)) for w, s in GRID]
-    with ProcessPoolExecutor(max_workers=4) as pool:
+        settings += [(f"meaning {w}", replace(local.WEIGHTS, meaning=w)) for w in GRID]
+    with ProcessPoolExecutor(max_workers=6) as pool:
         rows = [r for part in pool.map(run_repo, [(str(args.work), s, settings) for s in CASES[args.group]]) for r in part]
     (args.work / f"issues-{args.group}.json").write_text(json.dumps(rows), encoding="utf-8")
     show(rows)

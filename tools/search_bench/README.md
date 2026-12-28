@@ -112,6 +112,31 @@ for choosing settings.
 The rule, set before the first run on `fresh`: searching by meaning ships, as
 an opt-in, only if it adds at least 5 points of R@8 there over keyword search.
 
+```bash
+python tools/search_bench/issues.py fetch --work DIR --group fresh
+python tools/search_bench/issues.py run --work DIR --group fresh    # needs numpy and DIR/models/potion
+```
+
+It added 3.3, so it isn't shipped. `fresh` was run once:
+
+| Issue titles, 8 `fresh` repositories | Cases | R@5 | R@8 | R@12 | First right |
+|---|--:|--:|--:|--:|--:|
+| Keyword search | 561 | 59.7% | 68.9% | 73.4% | 40.8% |
+| Keyword search and meaning | 561 | 62.6% | 72.3% | 75.9% | 43.3% |
+
+- The gain at 8 is +3.3 points, 95% interval +1.3 to +5.5. By repository it
+  runs from -1 (Composer) to +7 (bat). For the 443 titles written by someone
+  other than the author of the fix it is +2.6.
+- On the `tune` titles the best of 10 settings added 2.4. Many of the misses
+  there need knowledge of the code, not synonyms: "Automatically escape text
+  in .svg files" is about Flask's `app.py`.
+- 18 of the 579 cases were left out: no right answer in the parent commit
+  among the files contextzip includes, or no word to search for.
+- Cost on numpy alone, with no index: 0.4 s more per run on Flask, 2.6 s on
+  Laravel, 4.1 s on Django.
+- 69% is a fairer picture of keyword search in real use than the 76% on
+  commit subjects.
+
 ## What this doesn't show
 
 - Commit subjects are written after the change, by people who know the code.

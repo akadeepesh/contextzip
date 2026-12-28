@@ -9,7 +9,7 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.9.2] — 2026-12-25
+## [0.9.2] — 2026-12-28
 
 ### Added
 - **`cz --prompt "task"` works without an API key.** It searches your files

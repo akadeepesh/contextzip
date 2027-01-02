@@ -28,7 +28,11 @@ class Selection:
     method: str
     """USED_GEMINI or USED_LOCAL."""
     reasons: dict[Path, tuple[str, ...]] = field(default_factory=dict)
-    """Local search only: the task's words found in each file or its path."""
+    """Local search only: the task's words found in each file or its path. None of them: the file is close in meaning."""
+    smart: bool = False
+    """True if the local search looked at meaning as well as words (smart search)."""
+    problem: str = ""
+    """Why smart search is set up but wasn't used, for the user. Empty when there's nothing to say."""
     rate_limited: bool = False
     """True if Gemini was asked first and refused with HTTP 429."""
 
@@ -68,7 +72,8 @@ def ai_select(
     selected_rel: list[str] = []
     reasons: dict[Path, tuple[str, ...]] = {}
     method = USED_LOCAL
-    rate_limited = False
+    rate_limited = smart = False
+    problem = ""
 
     if api_key:
         # Imported here: it loads httpx, which a local search never needs.
@@ -90,15 +95,25 @@ def ai_select(
     if method == USED_LOCAL:
         from contextzip.ai import local
 
-        matches = local.search(prompt=prompt, project_dir=project_dir, file_tree=file_tree, max_files=max_files)
+        model, problem = _smart_search()
+        smart = model is not None
+        matches = local.search(
+            prompt=prompt,
+            project_dir=project_dir,
+            file_tree=file_tree,
+            max_files=max_files,
+            closeness=model.closeness if model is not None else None,
+        )
         selected_rel = [m.path for m in matches]
         reasons = {rel_to_abs[m.path]: m.words for m in matches}
 
     return Selection(
         paths=[rel_to_abs[rel] for rel in selected_rel if rel in rel_to_abs],
-        prompt_txt=_build_prompt_txt(prompt, selected_rel, ecosystem, method, prompt_template=prompt_template),
+        prompt_txt=_build_prompt_txt(prompt, selected_rel, ecosystem, method, prompt_template=prompt_template, smart=smart),
         method=method,
         reasons=reasons,
+        smart=smart,
+        problem=problem,
         rate_limited=rate_limited,
     )
 
@@ -106,6 +121,22 @@ def ai_select(
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
+
+def _smart_search():
+    """(the model, "") when smart search is set up, (None, why it can't be used) otherwise. "" when it's just off."""
+    from contextzip.ai import model_store
+
+    if not model_store.is_installed():
+        return None, ""
+    if not model_store.has_numpy():
+        return None, f"Smart search needs numpy: {model_store.numpy_command()}"
+    try:
+        from contextzip.ai import meaning
+
+        return meaning.Model(model_store.model_dir()), ""
+    except Exception as exc:  # noqa: BLE001 — a damaged model or numpy must never stop a run that works without them
+        return None, f"Smart search couldn't start ({type(exc).__name__}). To set it up again: contextzip config --smart-search"
 
 
 def _by_relative_path(included: list[Path], project_dir: Path) -> dict[str, Path]:
@@ -144,6 +175,7 @@ def _build_prompt_txt(
     ecosystem: str,
     method: str,
     prompt_template: str = "",
+    smart: bool = False,
 ) -> str:
     """
     Build the prompt.txt to include inside the ZIP.
@@ -153,7 +185,12 @@ def _build_prompt_txt(
     framework, and exactly which files were selected and why.
     """
 
-    selector_label = "contextzip AI (Gemini)" if method == USED_GEMINI else "contextzip (a search of the project for the task's words)"
+    if method == USED_GEMINI:
+        selector_label = "contextzip AI (Gemini)"
+    elif smart:
+        selector_label = "contextzip (a search of the project for the task's words and meaning)"
+    else:
+        selector_label = "contextzip (a search of the project for the task's words)"
 
     lines: list[str] = []
 

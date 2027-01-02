@@ -297,7 +297,13 @@ cz --prompt "add rate limiting to the login endpoint"
 
 Describe la tarea y contextzip busca sus palabras en tus archivos y empaqueta los que mejor encajan, hasta 10. La búsqueda se hace en tu equipo, no necesita clave de API y no envía nada. El ZIP también lleva un `prompt.txt` que describe la tarea, y `--dry-run` muestra qué archivos elegiría y por qué.
 
-Compara palabras, no significados, así que usa las palabras de tu código: "rate limit the login view" funciona mejor que "stop people guessing passwords".
+Por defecto compara palabras, así que usa las de tu código: "rate limit the login view" funciona mejor que "stop people guessing passwords". Para que también encuentre archivos por su significado, y "sign in" encuentre `authenticate`, activa la búsqueda inteligente:
+
+```bash
+cz config --smart-search      # una descarga de 32 MB; después funciona sin conexión
+```
+
+La búsqueda inteligente también se ejecuta en tu equipo. Con pip necesita además numpy: `pip install "contextzip[search]"`.
 
 Si tienes configurada una clave de API de Gemini, [Gemini](https://ai.google.dev/) elige los archivos en su lugar. Recibe las **rutas y tamaños** de los archivos, tu prompt y el stack detectado, nunca su contenido. Pon `"provider": "local"` dentro de `"ai"` para buscar siempre en tu equipo.
 
@@ -361,7 +367,7 @@ contextzip ejecuta tu comando y vigila su salida. Cuando aparece un stack trace 
 | `cz doctor` | Comprueba que todo funciona en esta máquina |
 | `cz completions --install` | Autocompletado con Tab para bash, zsh, fish o PowerShell |
 | `cz watch -- COMMAND` | Ejecuta un comando y empaqueta contexto de depuración cuando aparece un error |
-| `cz config …` | Ubicación del workspace, la clave opcional de Gemini y la interfaz visual de configuración |
+| `cz config …` | Búsqueda inteligente, ubicación del workspace, la clave opcional de Gemini y la interfaz visual de configuración |
 | `cz mcp` | Ejecuta el servidor MCP para agentes de IA |
 | `cz update` | Actualiza a la última versión |
 | `cz setup-path` | Pone `cz` en tu PATH cuando pip no lo hizo |
@@ -498,7 +504,7 @@ Todas las excepciones heredan de `ContextzipError`. Las firmas completas están 
 ## Privacidad y seguridad
 
 - **Local por defecto.** Empaquetar, `apply`, `watch` y la interfaz de configuración nunca hacen peticiones de red.
-- **El uso de red es opcional.** Solo lo usan: `--prompt` si tienes una clave de Gemini (envía rutas, tamaños, tu prompt y el stack detectado, nunca el contenido de los archivos), empaquetar un repo remoto (lo descarga de su servicio), `apply --pr` (sube los archivos modificados a GitHub y abre un pull request) y `cz update` o `cz doctor --online` (preguntan a PyPI por el número de la última versión).
+- **El uso de red es opcional.** Solo lo usan: `--prompt` si tienes una clave de Gemini (envía rutas, tamaños, tu prompt y el stack detectado, nunca el contenido de los archivos), `cz config --smart-search` (descarga un modelo de Hugging Face una sola vez), empaquetar un repo remoto (lo descarga de su servicio), `apply --pr` (sube los archivos modificados a GitHub y abre un pull request) y `cz update` o `cz doctor --online` (preguntan a PyPI por el número de la última versión).
 - **Sin telemetría.** No se recopila ni se envía nada.
 - **Los secretos se excluyen o se censuran.** Ver [Secretos](#secretos).
 

@@ -176,8 +176,8 @@ def vectors(job: tuple[str, dict, bool]) -> str:
         case["answers"] = [a for a in case["answers"] if a in tree]
         if not case["answers"]:
             continue
-        terms = local.parse_task(case["prompt"])
-        docs = [local.scan(rel, repo.blobs[sha], terms) if sha in repo.blobs else local.Doc(rel) for rel, (sha, _) in tree.items()]
+        task = local.read_task(case["prompt"])
+        docs = [local.scan(rel, repo.blobs[sha], task) if sha in repo.blobs else local.Doc(rel) for rel, (sha, _) in tree.items()]
         scores, mentioned = keyword_scores(case["prompt"], docs)
         paths = list(tree)
         files = [(rel, tree[rel][0]) for rel in paths]

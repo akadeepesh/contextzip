@@ -2,7 +2,7 @@
 build_binary.py — Build, smoke-test and archive the standalone contextzip
 binary for the machine it runs on. No Python needed by whoever runs it.
 
-    python -m pip install . pyinstaller==6.22.3
+    python -m pip install ".[search]" pyinstaller==6.22.3
     python installers/build_binary.py                  # this machine's target
     python installers/build_binary.py --expect-version 0.5.3
 
@@ -19,10 +19,12 @@ process.platform-process.arch, so npm can pick the right package.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import platform
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -54,6 +56,8 @@ def version() -> str:
 def build() -> Path:
     work = ROOT / "build" / "pyinstaller"
     shutil.rmtree(APP_DIR, ignore_errors=True)
+    if importlib.util.find_spec("numpy") is None:
+        sys.exit('build failed: smart search needs numpy in the build. Install ".[search]"')
     cmd = [
         sys.executable, "-m", "PyInstaller",
         str(ROOT / "installers" / "entry.py"),
@@ -125,11 +129,25 @@ def materialize_symlinks(app: Path) -> int:
             replaced += 1
 
 
+def fake_model(folder: Path) -> None:
+    """A model of the right size that only knows "module" and "sign", and says they mean the same."""
+    from contextzip.ai.model_store import FILES
+
+    sizes = {f.name: f.size for f in FILES}
+    folder.mkdir(parents=True)
+    vocab = json.dumps({"model": {"vocab": {"module": 0, "sign": 1}}}).encode()
+    (folder / "tokenizer.json").write_bytes(vocab.ljust(sizes["tokenizer.json"]))
+    header = json.dumps({"embeddings": {"dtype": "F16", "shape": [2, 2], "data_offsets": [0, 8]}}).encode()
+    data = struct.pack("<Q", len(header)) + header + struct.pack("<4e", 1, 0, 1, 0)
+    (folder / "model.safetensors").write_bytes(data.ljust(sizes["model.safetensors"], b"\0"))
+
+
 def smoke_test(exe: Path, expected_version: str) -> None:
     """Run the frozen app the way people will: version, help, and a real package + apply."""
 
-    def run(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess:
-        proc = subprocess.run([str(exe), *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    def run(*args: str, cwd: Path | None = None, env: dict | None = None) -> subprocess.CompletedProcess:
+        env = {**os.environ, **(env or {})}
+        proc = subprocess.run([str(exe), *args], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         if proc.returncode != 0:
             sys.exit(f"smoke test failed: contextzip {' '.join(args)}\n{proc.stdout}\n{proc.stderr}")
         return proc
@@ -167,6 +185,19 @@ def smoke_test(exe: Path, expected_version: str) -> None:
         data = json.loads(run("--prompt", "change what the module exports", "--json", "--no-clipboard", cwd=project).stdout)
         if data["ai"]["method"] != "local" or data["ai"]["selected"] != ["src/index.js"]:
             sys.exit(f"smoke test failed: unexpected --prompt result {json.dumps(data)[:2000]}")
+
+        # Smart search, so numpy inside the frozen app: "sign" is nowhere in the project.
+        from contextzip.ai import model_store
+
+        home = {"LOCALAPPDATA": str(Path(tmp) / "home"), "XDG_DATA_HOME": str(Path(tmp) / "home"), "HOME": str(Path(tmp) / "home")}
+        before = {name: os.environ.get(name) for name in home}
+        os.environ.update(home)
+        fake_model(model_store.model_dir())
+        for name, value in before.items():
+            os.environ.pop(name) if value is None else os.environ.update({name: value})
+        data = json.loads(run("--prompt", "sign", "--json", "--no-clipboard", cwd=project, env=home).stdout)
+        if not data["ai"]["smart_search"] or data["ai"]["selected"] != ["src/index.js"]:
+            sys.exit(f"smoke test failed: unexpected smart search result {json.dumps(data)[:3000]}")
     print(f"smoke test passed: {exe}")
 
 

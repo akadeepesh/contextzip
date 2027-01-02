@@ -17,7 +17,7 @@ from unittest import mock
 from click.testing import CliRunner
 
 from contextzip import cli
-from contextzip.ai import gemini, local
+from contextzip.ai import gemini, local, model_store
 from tests.helpers import HAS_GIT, TempProject, chdir
 
 SECRET = "zq9SentinelValue7"
@@ -28,14 +28,14 @@ def pick(prompt: str, files: dict[str, str | bytes], n: int = 10) -> list[str]:
 
 
 def find(prompt: str, files: dict[str, str | bytes], n: int = 10) -> list[local.Match]:
-    terms = local.parse_task(prompt)
-    docs = [local.scan(rel, data.encode("utf-8") if isinstance(data, str) else data, terms) for rel, data in files.items()]
+    task = local.read_task(prompt)
+    docs = [local.scan(rel, data.encode("utf-8") if isinstance(data, str) else data, task) for rel, data in files.items()]
     return local.rank(prompt, docs, n)
 
 
 def count(word: str, text: str) -> int:
-    (term,) = local.parse_task(word)
-    return local.scan("x", text.encode("utf-8"), [term]).counts.get(term.stem, 0)
+    task = local.read_task(word)
+    return local.scan("x", text.encode("utf-8"), task).counts.get(task.terms[0].stem, 0)
 
 
 class WordTests(unittest.TestCase):
@@ -104,6 +104,32 @@ class RankTests(unittest.TestCase):
     def test_defining_a_word_beats_using_it(self):
         files = {"a.py": "x = login()\n", "b.py": "def login():\n"}
         self.assertEqual(pick("login", files)[0], "b.py")
+
+    def test_words_of_the_task_next_to_each_other_beat_the_same_words_apart(self):
+        apart = "limit = 1\nx = 2\nrate = 3\n"
+        self.assertEqual(pick("rate limit", {"a.py": apart, "b.py": "rateLimit = 1\nx = 2\ny = 3\n"})[0], "b.py")
+        self.assertEqual(find("rate limit", {"a.py": "rate_limit, RATE-LIMIT rate xx limit"})[0].path, "a.py")
+
+    def test_words_close_together_beat_the_same_words_far_apart(self):
+        gap = "x = 1\n" * 60
+        files = {"a.py": f"session\n{gap}cookie\n", "b.py": f"session\ncookie\n{gap}"}
+        self.assertEqual(pick("cookie expires with the session", files)[0], "b.py")
+
+    def test_a_name_spelled_like_code(self):
+        files = {"a.py": "hosts_trusted = trusted.hosts\n", "b.py": "x = trusted_hosts\n"}
+        self.assertEqual(pick("check `trusted_hosts`", files)[0], "b.py")
+
+    def test_a_matching_test_raises_the_file_it_tests(self):
+        body = "discount\n"
+        files = {"src/cart.py": body, "src/bill.py": body, "tests/test_cart.py": "discount rounding\n" * 5}
+        found = pick("discount rounding", files)
+        self.assertLess(found.index("src/cart.py"), found.index("src/bill.py"))
+        files = {"a/Order.java": body, "a/Bill.java": body, "a/OrderTest.java": "discount rounding\n" * 5}
+        found = pick("discount rounding", files)
+        self.assertLess(found.index("a/Order.java"), found.index("a/Bill.java"))
+
+    def test_a_file_that_shares_no_word_is_left_out_whatever_its_tests_say(self):
+        self.assertNotIn("src/cart.py", pick("discount", {"src/cart.py": "x", "tests/test_cart.py": "discount"}))
 
     def test_nothing_in_common(self):
         for prompt in ("repaint the garage", "", "   ", "!!! ???", "the of a", "42"):
@@ -190,6 +216,10 @@ class PromptTests(TempProject):
         self.write("app/session.py", "def login_redirect():\n    return 1\n")
         self.write("app/colors.py", "RED = 1\n")
         self.write("app/login_page.py", "title = 1\n")
+        # Whatever is set up on this machine, smart search is off here.
+        off = mock.patch.object(model_store, "model_dir", return_value=self.tmp / "no-model")
+        off.start()
+        self.addCleanup(off.stop)
 
     def run_cli(self, *args: str, prompt: str = "fix the login redirect", key: str | None = None):
         def no_network(*_a, **_k):
@@ -358,10 +388,10 @@ class ImportTests(TempProject):
             "import sys\nfrom contextzip.cli import main\n"
             "try: main(['-p', 'login', '--dry-run', '--json'])\n"
             "except SystemExit as e: assert not e.code, e.code\n"
-            "bad = [m for m in ('httpx', 'contextzip.ai.gemini') if m in sys.modules]\n"
+            "bad = [m for m in ('httpx', 'contextzip.ai.gemini', 'numpy') if m in sys.modules]\n"
             "assert not bad, bad\n"
         )
-        env = {**os.environ, "APPDATA": str(self.tmp), "XDG_CONFIG_HOME": str(self.tmp), "PYTHONPATH": str(Path(cli.__file__).parents[1])}
+        env = {**os.environ, "APPDATA": str(self.tmp), "LOCALAPPDATA": str(self.tmp), "HOME": str(self.tmp), "XDG_CONFIG_HOME": str(self.tmp), "XDG_DATA_HOME": str(self.tmp), "PYTHONPATH": str(Path(cli.__file__).parents[1])}
         env.pop("GEMINI_API_KEY", None)
         proc = subprocess.run([sys.executable, "-c", code], cwd=self.root, env=env, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(proc.returncode, 0, proc.stderr)

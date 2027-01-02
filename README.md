@@ -294,7 +294,13 @@ cz --prompt "add rate limiting to the login endpoint"
 
 Describe the task and contextzip searches your files for its words, then packs the ones that fit best, up to 10. The search runs on your machine, needs no API key and sends nothing. The ZIP also gets a `prompt.txt` describing the task, and `--dry-run` shows which files it would pick and why.
 
-It matches words, not meaning, so use the words your code uses: "rate limit the login view" works better than "stop people guessing passwords".
+By default it matches words, so use the ones your code uses: "rate limit the login view" works better than "stop people guessing passwords". To let it find files by meaning too, so that "sign in" also finds `authenticate`, turn on smart search:
+
+```bash
+cz config --smart-search      # one 32 MB download, then it works offline
+```
+
+Smart search runs on your machine as well. With pip it also needs numpy: `pip install "contextzip[search]"`.
 
 If you have a Gemini API key set, [Gemini](https://ai.google.dev/) picks the files instead. It gets the file **paths and sizes**, your prompt and the detected stack, never file contents. Set `"provider": "local"` under `"ai"` to always search on your machine.
 
@@ -358,7 +364,7 @@ contextzip runs your command and watches its output. When a stack trace appears 
 | `cz doctor` | Check that everything works on this machine |
 | `cz completions --install` | Tab completion for bash, zsh, fish or PowerShell |
 | `cz watch -- COMMAND` | Run a command and package debug context when an error appears |
-| `cz config …` | Workspace location, the optional Gemini key and the visual config UI |
+| `cz config …` | Smart search, workspace location, the optional Gemini key and the visual config UI |
 | `cz mcp` | Run the MCP server for AI agents |
 | `cz update` | Update to the latest release |
 | `cz setup-path` | Put `cz` on your PATH when pip didn't |
@@ -495,7 +501,7 @@ All exceptions inherit from `ContextzipError`. Full signatures are in the [API r
 ## Privacy & security
 
 - **Local by default.** Packaging, `apply`, `watch` and the config UI never make network requests.
-- **Network use is opt-in.** Only these use it: `--prompt` when you have a Gemini key (sends file paths, sizes, your prompt and the detected stack, never file contents), packaging a remote repo (downloads it from its host), `apply --pr` (pushes the changed files to GitHub and opens a pull request), and `cz update` or `cz doctor --online` (ask PyPI for the latest version number).
+- **Network use is opt-in.** Only these use it: `--prompt` when you have a Gemini key (sends file paths, sizes, your prompt and the detected stack, never file contents), `cz config --smart-search` (downloads a model from Hugging Face once), packaging a remote repo (downloads it from its host), `apply --pr` (pushes the changed files to GitHub and opens a pull request), and `cz update` or `cz doctor --online` (ask PyPI for the latest version number).
 - **No telemetry.** Nothing is collected or phoned home.
 - **Secrets are excluded or redacted.** See [Secrets](#secrets).
 

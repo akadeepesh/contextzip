@@ -27,6 +27,7 @@ HEAVY = (
     "contextzip.clipboard",
     "contextzip.report",
     "contextzip.packager",
+    "numpy",
     "tiktoken",
     "textual",
     "zipfile",

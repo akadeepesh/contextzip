@@ -1753,7 +1753,15 @@ def cmd_watch(command: tuple[str, ...]) -> None:
     help="Open a local browser UI to set include/exclude preferences visually "
     "and write .contextzip/config.json.",
 )
+@click.option(
+    "--smart-search/--no-smart-search",
+    default=None,
+    help="Let --prompt find files by meaning too, on this machine. Downloads a 32 MB model once; --no-smart-search deletes it.",
+)
+@click.option("--json", "json_output", is_flag=True, default=False, help="With --smart-search or --no-smart-search: print one JSON object.")
 def cmd_config(
+    json_output: bool,
+    smart_search: bool | None,
     reset_key: bool,
     set_workspace: str | None,
     reset_workspace: bool,
@@ -1767,6 +1775,7 @@ def cmd_config(
     Examples
       contextzip config                             # what's set, and where
       contextzip config --ui                        # visually set include/exclude
+      contextzip config --smart-search              # --prompt finds files by meaning too
       contextzip config --reset-key                 # clear Gemini key, re-onboard
 
     \b
@@ -1784,6 +1793,9 @@ def cmd_config(
     Project config (if present) takes priority over this personal setting —
     see the README for the full precedence order.
     """
+    if json_output and smart_search is None:
+        raise click.UsageError("--json works with --smart-search and --no-smart-search only.")
+
     if launch_ui:
         from contextzip.detector import detect as _detect
         from contextzip.webui.server import launch_config_ui
@@ -1798,6 +1810,14 @@ def cmd_config(
         console.print()
         info(f"Config file: {config_path()}")
         console.print()
+        return
+
+    if smart_search is not None:
+        with _json_session("config", json_output):
+            console.print()
+            _cli_ai.set_smart_search(smart_search)
+            jsonout.put("smart_search", smart_search)
+            console.print()
         return
 
     if set_workspace is not None or reset_workspace:
@@ -1849,6 +1869,7 @@ def cmd_config(
     else:
         info("No Gemini API key. --prompt searches your files on this machine and doesn't need one.")
         info("To let Gemini pick the files instead: contextzip config --reset-key")
+    _cli_ai.print_smart_search()
 
     from contextzip.packager import _resolve_workspace_location
     from contextzip.project_config import (
@@ -2767,6 +2788,8 @@ def _put_ai(prompt: str, selection, project_dir: Path) -> None:
         return path.relative_to(project_dir).as_posix()
 
     data = {"prompt": prompt, "selected": [rel(p) for p in selection.paths], "method": selection.method}
+    if selection.method == "local":
+        data["smart_search"] = selection.smart
     if selection.reasons:
         data["matches"] = {rel(p): list(words) for p, words in selection.reasons.items()}
     jsonout.put("ai", data)
@@ -2790,7 +2813,9 @@ def _explain_empty_selection(selection, *, dry_run: bool) -> None:
         info("Try a more specific prompt, or run without --prompt to package the full project.")
     else:
         say("No files match that task.")
-        info("The search looks for the task's words in your files. Try words the code uses, or run without --prompt to package the full project.")
+        if not selection.smart and not selection.problem:
+            info("The search looks for the task's words in your files. To find files by meaning too: contextzip config --smart-search")
+        info("Try words the code uses, or run without --prompt to package the full project.")
 
 
 def _count_tokens(resolved, project_dir: Path, *, create_cache: bool):

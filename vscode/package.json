@@ -2,7 +2,7 @@
   "name": "contextzip",
   "displayName": "contextzip",
   "description": "Use free ChatGPT, Claude or Gemini on your whole project: send the right files as a ZIP, then apply the AI's changes back without losing your edits.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "contextzip",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -38,7 +38,7 @@
     "upload"
   ],
   "contextzip": {
-    "cliVersion": "0.9.2"
+    "cliVersion": "0.9.3"
   },
   "main": "./out/src/extension.js",
   "activationEvents": [
@@ -68,6 +68,16 @@
       {
         "command": "contextzip.packageForTask",
         "title": "Package Files for a Task…",
+        "category": "contextzip"
+      },
+      {
+        "command": "contextzip.smartSearchOn",
+        "title": "Turn On Smart Search…",
+        "category": "contextzip"
+      },
+      {
+        "command": "contextzip.smartSearchOff",
+        "title": "Turn Off Smart Search",
         "category": "contextzip"
       },
       {

@@ -297,7 +297,13 @@ cz --prompt "add rate limiting to the login endpoint"
 
 작업을 설명하면 contextzip이 그 단어를 파일에서 검색해 가장 잘 맞는 파일을 최대 10개까지 묶습니다. 검색은 내 컴퓨터에서 실행되며 API 키가 필요 없고 아무것도 전송하지 않습니다. ZIP에는 작업을 설명하는 `prompt.txt`도 들어가고, `--dry-run`을 쓰면 어떤 파일이 왜 선택되는지 볼 수 있습니다.
 
-의미가 아니라 단어를 비교하므로 코드에서 쓰는 단어를 사용하세요. "rate limit the login view"가 "stop people guessing passwords"보다 잘 작동합니다.
+기본적으로 단어를 비교하므로 코드에서 쓰는 단어를 사용하세요. "rate limit the login view"가 "stop people guessing passwords"보다 잘 작동합니다. "sign in"으로 `authenticate`도 찾는 것처럼 의미로도 파일을 찾게 하려면 스마트 검색을 켜세요:
+
+```bash
+cz config --smart-search      # 32 MB를 한 번만 내려받고, 이후에는 오프라인으로 작동
+```
+
+스마트 검색도 내 컴퓨터에서 실행됩니다. pip으로 설치했다면 numpy도 필요합니다: `pip install "contextzip[search]"`.
 
 Gemini API 키를 설정했다면 [Gemini](https://ai.google.dev/)가 대신 파일을 고릅니다. 파일의 **경로와 크기**, 프롬프트, 감지된 스택만 전송되고 파일 내용은 절대 전송되지 않습니다. 항상 내 컴퓨터에서 검색하려면 `"ai"` 안에 `"provider": "local"`을 설정하세요.
 
@@ -361,7 +367,7 @@ contextzip이 명령을 실행하고 출력을 지켜봅니다. 스택 트레이
 | `cz doctor` | 이 컴퓨터에서 모든 것이 동작하는지 점검 |
 | `cz completions --install` | bash, zsh, fish, PowerShell 탭 자동 완성 |
 | `cz watch -- COMMAND` | 명령을 실행하고 오류가 나면 디버그 컨텍스트를 묶음 |
-| `cz config …` | 워크스페이스 위치, 선택 사항인 Gemini 키, 시각적 설정 UI |
+| `cz config …` | 스마트 검색, 워크스페이스 위치, 선택 사항인 Gemini 키, 시각적 설정 UI |
 | `cz mcp` | AI 에이전트용 MCP 서버 실행 |
 | `cz update` | 최신 릴리스로 업데이트 |
 | `cz setup-path` | pip가 `cz`를 PATH에 넣지 않았을 때 해결 |
@@ -498,7 +504,7 @@ pkg = create_zip(get_files(repo.project_dir), output=repo.zip_path)
 ## 개인정보와 보안
 
 - **기본적으로 로컬.** 패킹, `apply`, `watch`, 설정 UI는 네트워크 요청을 하지 않습니다.
-- **네트워크 사용은 선택 사항입니다.** 다음 경우에만 사용합니다: Gemini 키가 있을 때의 `--prompt`(파일 경로, 크기, 프롬프트, 감지된 스택을 보내며 파일 내용은 보내지 않음), 원격 저장소 패킹(해당 호스트에서 내려받음), `apply --pr`(변경된 파일을 GitHub에 푸시하고 풀 리퀘스트를 엶), `cz update`와 `cz doctor --online`(PyPI에 최신 버전 번호를 물음).
+- **네트워크 사용은 선택 사항입니다.** 다음 경우에만 사용합니다: Gemini 키가 있을 때의 `--prompt`(파일 경로, 크기, 프롬프트, 감지된 스택을 보내며 파일 내용은 보내지 않음), `cz config --smart-search`(Hugging Face에서 모델을 한 번 내려받음), 원격 저장소 패킹(해당 호스트에서 내려받음), `apply --pr`(변경된 파일을 GitHub에 푸시하고 풀 리퀘스트를 엶), `cz update`와 `cz doctor --online`(PyPI에 최신 버전 번호를 물음).
 - **텔레메트리 없음.** 아무것도 수집하거나 전송하지 않습니다.
 - **비밀 정보는 제외되거나 가려집니다.** [비밀 정보](#비밀-정보)를 참고하세요.
 

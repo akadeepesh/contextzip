@@ -1,6 +1,12 @@
 # Changelog
 
-## [0.1.4] — 2026-12-25
+## [0.1.5] — 2027-01-02
+
+- **Package Files for a Task…** picks better files.
+- New: **Turn On Smart Search…** lets it find files by meaning too, so "sign in" also finds `authenticate`. It downloads a 32 MB model once; the search runs on your machine.
+- Bundles the contextzip 0.9.3 CLI (was 0.9.2). The download is bigger, because it includes numpy for smart search.
+
+## [0.1.4] — 2026-12-28
 
 - **Package Files for a Task…** works without a Gemini API key. contextzip searches your files for the task's words on your machine. With a Gemini key set, Gemini still picks the files.
 - Bundles the contextzip 0.9.2 CLI (was 0.9.1).

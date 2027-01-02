@@ -285,7 +285,7 @@ class FirstRunTests(TempProject):
 
 
 class DoctorTests(TempProject):
-    NAMES = ["Version", "PATH", "Python", "Clipboard", "Tokenizer", "git", "Project", "Gemini key", "Terminal"]
+    NAMES = ["Version", "PATH", "Python", "Clipboard", "Tokenizer", "git", "Project", "Gemini key", "Smart search", "Terminal"]
 
     def setUp(self) -> None:
         super().setUp()

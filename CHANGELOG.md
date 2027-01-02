@@ -9,7 +9,7 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.9.3] — 2026-12-28
+## [0.9.3] — 2027-01-02
 
 ### Added
 - **Smart search: `--prompt` finds files by meaning, not only by words.**

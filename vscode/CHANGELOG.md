@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.5] — 2026-12-28
+## [0.1.5] — 2027-01-02
 
 - **Package Files for a Task…** picks better files.
 - New: **Turn On Smart Search…** lets it find files by meaning too, so "sign in" also finds `authenticate`. It downloads a 32 MB model once; the search runs on your machine.
